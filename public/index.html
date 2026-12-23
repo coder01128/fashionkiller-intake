@@ -2256,7 +2256,7 @@ function openSmartImport(){
       </div>
     </div>
     <div id="siResult" style="margin-top:14px"></div>
-    <div class="api-cost-note">💡 Each extraction uses ~1¢ in API tokens. 70 products ≈ 70¢ total.</div>
+    <div class="api-cost-note">💡 Each extraction uses up to ~2¢ (US) in API tokens. 70 products ≈ $1.40 at most.</div>
     <div class="modal-actions">
       <button class="btn" onclick="this.closest('.modal-bg').remove()">Cancel</button>
       <button class="btn btn-primary" id="siExtractBtn" onclick="runSmartImport()">Extract with AI</button>
@@ -2277,7 +2277,7 @@ function siTab(t){
 }
 async function handleSiImage(file){
   if (!file || !file.type.startsWith('image/')) return;
-  const dataUrl = await compressImage(file, 1600, 0.85);
+  const dataUrl = await compressImage(file, 2576, 0.85);
   smartImportImage = dataUrl;
   document.getElementById('siImgPreview').innerHTML = `<div class="image-tile" style="width:200px;height:200px;background-image:url(${dataUrl})"></div>`;
 }
@@ -2322,26 +2322,7 @@ If a field cannot be determined, use null or empty array. Be especially careful 
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span> Extracting...';
   try {
-    if (!state.settings.apiKey){
-      throw new Error('No API key set. Open ⚙ Settings and paste your Anthropic API key (get one at console.anthropic.com).');
-    }
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method:'POST',
-      headers:{
-        'Content-Type':'application/json',
-        'x-api-key': state.settings.apiKey,
-        'anthropic-version': '2023-06-01',
-        'anthropic-dangerous-direct-browser-access': 'true'
-      },
-      body: JSON.stringify({model:'claude-sonnet-4-5', max_tokens:1500, messages})
-    });
-    if (!r.ok){
-      const errText = await r.text();
-      throw new Error(`API ${r.status}: ${errText.slice(0,200)}`);
-    }
-    const data = await r.json();
-    const text = data.content.filter(c=>c.type==='text').map(c=>c.text).join('').replace(/```json|```/g,'').trim();
-    const extracted = JSON.parse(text);
+    const extracted = await callClaude(messages);
     showSiResult(extracted);
   } catch(e){
     document.getElementById('siResult').innerHTML = `<div style="color:#f87171;padding:10px">Extraction failed: ${escapeHtml(e.message)}. Try again or fall back to manual entry.</div>`;
@@ -2824,7 +2805,9 @@ function toggleReviewed(){
 }
 
 // ============ EXTRACTION ============
-async function callClaude(messages, maxTokens=1500){
+const AI_MODEL = 'claude-sonnet-5';
+
+async function callClaude(messages, maxTokens=4096){
   if (!state.settings.apiKey){
     throw new Error('No API key. Open ⚙ Settings and paste your Anthropic API key.');
   }
@@ -2836,10 +2819,13 @@ async function callClaude(messages, maxTokens=1500){
       'anthropic-version': '2023-06-01',
       'anthropic-dangerous-direct-browser-access': 'true'
     },
-    body: JSON.stringify({model:'claude-sonnet-4-5', max_tokens:maxTokens, messages})
+    // Thinking is on by default for this model and uses up max_tokens; plain extraction doesn't need it
+    body: JSON.stringify({model:AI_MODEL, max_tokens:maxTokens, thinking:{type:'disabled'}, messages})
   });
   if (!r.ok) throw new Error(`API ${r.status}: ${(await r.text()).slice(0,200)}`);
   const data = await r.json();
+  if (data.stop_reason === 'max_tokens') throw new Error('The AI reply was cut off. Try a smaller screenshot.');
+  if (data.stop_reason === 'refusal') throw new Error('The AI declined to read this image.');
   const text = data.content.filter(c=>c.type==='text').map(c=>c.text).join('').replace(/```json|```/g,'').trim();
   return JSON.parse(text);
 }
