@@ -8,7 +8,9 @@
   *{margin:0;padding:0;box-sizing:border-box}
   :root{
     --pink:#FF006E;
-    --pink-dim:#cc0058;
+    --pink-dim:#b8004f;
+    --pink-btn:#d6005c;     /* fills with white text on them: 5.2:1 */
+    --pink-text:#ff5c9f;    /* pink text on dark panels */
     --bg:#0a0a0a;
     --panel:#141414;
     --panel-2:#1c1c1c;
@@ -21,20 +23,20 @@
   body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);height:100vh;overflow:hidden;font-size:13px}
   #app{display:grid;grid-template-rows:56px 1fr auto;height:100vh}
   header{display:flex;align-items:center;gap:16px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--border)}
-  .brand{font-family:'Bebas Neue';font-size:24px;letter-spacing:2px;color:var(--pink)}
+  .brand{font-family:'Bebas Neue';font-size:24px;letter-spacing:2px;color:var(--pink-text)}
   .progress{flex:1;display:flex;align-items:center;gap:12px}
   .progress-bar{flex:1;max-width:300px;height:6px;background:var(--panel-2);border-radius:3px;overflow:hidden}
-  .progress-fill{height:100%;background:var(--pink);transition:width .3s}
-  .progress-text{font-size:12px;color:var(--muted)}
-  .btn{background:var(--panel-2);color:var(--text);border:1px solid var(--border);padding:7px 14px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:500;font-family:inherit}
+  .progress-fill{height:100%;background:var(--pink-btn);transition:width .3s}
+  .progress-text{font-size:13px;color:var(--muted)}
+  .btn{background:var(--panel-2);color:var(--text);border:1px solid var(--border);padding:7px 14px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:500;font-family:inherit}
   .btn:hover{border-color:var(--pink)}
-  .btn-primary{background:var(--pink);border-color:var(--pink);color:#fff}
+  .btn-primary{background:var(--pink-btn);border-color:var(--pink);color:#fff}
   .btn-primary:hover{background:var(--pink-dim);border-color:var(--pink-dim)}
   .btn-ghost{background:transparent}
   main{display:grid;grid-template-columns:280px 1fr;overflow:hidden}
   #sidebar{background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
   .sidebar-head{padding:12px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:8px}
-  .search{background:var(--panel-2);border:1px solid var(--border);color:var(--text);padding:7px 10px;border-radius:6px;font-size:12px;font-family:inherit;width:100%}
+  .search{background:var(--panel-2);border:1px solid var(--border);color:var(--text);padding:7px 10px;border-radius:6px;font-size:13px;font-family:inherit;width:100%}
   .search:focus{outline:none;border-color:var(--pink)}
   .product-list{flex:1;overflow-y:auto}
   .product-item{padding:10px 12px;border-bottom:1px solid var(--border);cursor:pointer;display:flex;align-items:center;gap:8px;transition:background .15s}
@@ -42,8 +44,8 @@
   .product-item.active{background:var(--panel-2);border-left:3px solid var(--pink);padding-left:9px}
   .product-thumb{width:32px;height:32px;background:var(--panel-2);border-radius:4px;flex-shrink:0;background-size:cover;background-position:center}
   .product-meta{flex:1;min-width:0}
-  .product-name{font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .product-code{font-size:10px;color:var(--muted)}
+  .product-name{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .product-code{font-size:13px;color:var(--muted)}
   .status-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
   .status-empty{background:#444}
   .status-partial{background:var(--warn)}
@@ -51,41 +53,41 @@
   #editor{overflow-y:auto;padding:24px 32px;max-width:1200px;margin:0 auto;width:100%}
   .editor-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
   .editor-title{font-family:'Bebas Neue';font-size:32px;letter-spacing:1px}
-  .save-indicator{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:6px}
+  .save-indicator{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px}
   .save-dot{width:6px;height:6px;border-radius:50%;background:var(--good)}
   .nav-row{display:flex;gap:8px}
   .field-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
   .field{display:flex;flex-direction:column;gap:6px}
   .field-full{grid-column:1/-1}
-  label{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#ccc;font-weight:600}
+  label{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:#ccc;font-weight:600}
   input,textarea,select{background:var(--panel);border:1px solid var(--border);color:var(--text);padding:9px 11px;border-radius:6px;font-size:13px;font-family:inherit;width:100%}
   input:focus,textarea:focus,select:focus{outline:none;border-color:var(--pink)}
   textarea{resize:vertical;min-height:80px}
   .section{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:18px;margin-bottom:16px;transition:border-color .2s}
   .section:focus-within{border-color:var(--pink);box-shadow:0 0 0 1px rgba(255,0,110,.15)}
-  .section-title{font-family:'Bebas Neue';font-size:18px;letter-spacing:1px;color:var(--pink);margin-bottom:14px;display:flex;align-items:center;justify-content:space-between}
+  .section-title{font-family:'Bebas Neue';font-size:18px;letter-spacing:1px;color:var(--pink-text);margin-bottom:14px;display:flex;align-items:center;justify-content:space-between}
   .dropzone{border:2px dashed var(--border);border-radius:8px;padding:20px;text-align:center;cursor:pointer;transition:all .15s;background:var(--panel-2)}
   .dropzone:hover,.dropzone.drag{border-color:var(--pink);background:rgba(255,0,110,.05)}
-  .dropzone-hint{color:var(--muted);font-size:12px}
-  .dropzone-hint kbd{background:var(--bg);padding:2px 6px;border-radius:3px;font-size:10px;border:1px solid var(--border)}
+  .dropzone-hint{color:var(--muted);font-size:13px}
+  .dropzone-hint kbd{background:var(--bg);padding:2px 6px;border-radius:3px;font-size:13px;border:1px solid var(--border)}
   .image-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:10px}
   .image-tile{position:relative;aspect-ratio:1;background:var(--panel-2);border-radius:6px;overflow:hidden;background-size:cover;background-position:center}
   .image-tile .remove{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.7);color:#fff;border:none;width:22px;height:22px;border-radius:50%;cursor:pointer;font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center}
-  .image-tile .remove:hover{background:var(--pink)}
+  .image-tile .remove:hover{background:var(--pink-btn)}
   .chip-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-  .chip{background:var(--panel-2);border:1px solid var(--border);padding:5px 10px;border-radius:14px;font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;user-select:none}
-  .chip.active{background:var(--pink);border-color:var(--pink);color:#fff}
+  .chip{background:var(--panel-2);border:1px solid var(--border);padding:5px 10px;border-radius:14px;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;user-select:none}
+  .chip.active{background:var(--pink-btn);border-color:var(--pink);color:#fff}
   .chip.removable .x{font-size:14px;line-height:1;opacity:.7}
   .chip.removable:hover .x{opacity:1}
-  .chip-input{background:var(--panel-2);border:1px dashed var(--border);padding:4px 10px;border-radius:14px;font-size:11px;color:var(--text);width:100px;font-family:inherit}
+  .chip-input{background:var(--panel-2);border:1px dashed var(--border);padding:4px 10px;border-radius:14px;font-size:13px;color:var(--text);width:100px;font-family:inherit}
   .chip-input:focus{outline:none;border-color:var(--pink);border-style:solid}
   .pricing-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px}
   .calc-box{background:var(--panel-2);border:1px solid var(--border);border-radius:6px;padding:12px;display:flex;justify-content:space-between;align-items:center;margin-top:10px}
-  .calc-label{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted)}
-  .calc-value{font-family:'Bebas Neue';font-size:22px;color:var(--pink);letter-spacing:1px}
+  .calc-label{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--muted)}
+  .calc-value{font-family:'Bebas Neue';font-size:22px;color:var(--pink-text);letter-spacing:1px}
   .calc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
-  .small-action{background:transparent;border:1px solid var(--border);color:var(--muted);padding:4px 8px;border-radius:4px;font-size:10px;cursor:pointer;font-family:inherit}
-  .small-action:hover{color:var(--pink);border-color:var(--pink)}
+  .small-action{background:transparent;border:1px solid var(--border);color:var(--muted);padding:4px 8px;border-radius:4px;font-size:13px;cursor:pointer;font-family:inherit}
+  .small-action:hover{color:var(--pink-text);border-color:var(--pink)}
   .empty-state{text-align:center;padding:60px 20px;color:var(--muted)}
   .empty-state h2{font-family:'Bebas Neue';font-size:28px;color:var(--text);margin-bottom:10px}
   .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:flex-start;justify-content:center;z-index:100;overflow-y:auto;padding:20px}
@@ -94,8 +96,10 @@
   .modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
   .toast{position:fixed;bottom:20px;right:20px;background:var(--panel);border:1px solid var(--pink);padding:12px 16px;border-radius:6px;z-index:200;animation:slide .3s}
   @keyframes slide{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
-  .help{font-size:11px;color:var(--muted);margin-top:4px}
-  a{color:var(--pink);text-decoration:none}
+  .help{font-size:13px;color:var(--muted);margin-top:4px}
+  a{color:var(--pink-text);text-decoration:none}
+  ::placeholder{color:#a3a3a3;opacity:1}
+  button:disabled{opacity:1!important;color:#a3a3a3!important;cursor:not-allowed}
   a:hover{text-decoration:underline}
   ::-webkit-scrollbar{width:8px;height:8px}
   ::-webkit-scrollbar-track{background:var(--bg)}
@@ -103,13 +107,8 @@
   ::-webkit-scrollbar-thumb:hover{background:var(--pink-dim)}
   /* Smart Import + Table View additions */
   .modal-lg{max-width:780px}
-  .tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:14px}
-  .tab{padding:8px 14px;background:transparent;border:none;color:var(--muted);cursor:pointer;font-family:inherit;font-size:12px;text-transform:uppercase;letter-spacing:1px;border-bottom:2px solid transparent;margin-bottom:-1px}
-  .tab.active{color:var(--pink);border-bottom-color:var(--pink)}
-  .tab-pane{display:none}
-  .tab-pane.active{display:block}
-  .extracted-row{display:grid;grid-template-columns:24px 110px 1fr 1fr;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);align-items:center;font-size:12px}
-  .extracted-row .field-label{color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:1px;font-size:10px}
+  .extracted-row{display:grid;grid-template-columns:24px 110px 1fr 1fr;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);align-items:center;font-size:13px}
+  .extracted-row .field-label{color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:1px;font-size:13px}
   .extracted-row .old-val{color:var(--muted);font-style:italic}
   .extracted-row .new-val{color:var(--text);background:rgba(255,0,110,.08);padding:4px 8px;border-radius:4px}
   .extracted-img-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
@@ -134,13 +133,13 @@
   .var-list .mono,.mono{font-family:ui-monospace,Consolas,monospace;white-space:nowrap}
   .var-list input{width:150px;font-size:13px;padding:5px 8px}
   .var-list svg{display:block;background:#fff;border-radius:3px}
-  .link-btn{background:none;border:0;padding:0;color:#ff5c9f;font:inherit;text-decoration:underline;cursor:pointer}
+  .link-btn{background:none;border:0;padding:0;color:var(--pink-text);font:inherit;text-decoration:underline;cursor:pointer}
   .link-btn:hover{color:#fff}
   .reg-box{border:1px solid var(--border);border-radius:6px;padding:12px;margin-bottom:12px;font-size:13px;line-height:1.6}
   .reg-box.bad{border-color:var(--warn)}.reg-box.good{border-color:var(--good)}
   .reg-box ul{margin:6px 0 10px 18px}
   /* Smart Import: full-page review */
-  .si-head{font-family:'Bebas Neue';font-size:18px;color:var(--pink);border-top:1px solid var(--border);padding-top:12px;margin-bottom:10px}
+  .si-head{font-family:'Bebas Neue';font-size:18px;color:var(--pink-text);border-top:1px solid var(--border);padding-top:12px;margin-bottom:10px}
   .si-crops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
   .si-crop{background:var(--panel-2);border:1px solid var(--border);border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:8px;font-size:13px}
   .si-crop-title{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);text-transform:none;letter-spacing:0;cursor:pointer}
@@ -167,54 +166,54 @@
   @media(max-width:700px){.si-crops{grid-template-columns:1fr}}
   /* Table view */
   #tableView{padding:0;overflow:hidden;height:100%;display:flex;flex-direction:column}
-  table.master{width:max-content;min-width:100%;border-collapse:collapse;font-size:12px}
-  table.master th{background:var(--panel);padding:10px 10px;text-align:left;text-transform:uppercase;font-size:11px;font-weight:700;letter-spacing:1px;color:#fff;border-bottom:2px solid var(--border);border-right:1px solid var(--border);position:sticky;top:0;cursor:pointer;white-space:nowrap;z-index:2;user-select:none}
-  table.master th:hover{color:var(--pink)}
-  table.master th.sort-active{color:var(--pink)}
+  table.master{width:max-content;min-width:100%;border-collapse:collapse;font-size:13px}
+  table.master th{background:var(--panel);padding:10px 10px;text-align:left;text-transform:uppercase;font-size:13px;font-weight:700;letter-spacing:1px;color:#fff;border-bottom:2px solid var(--border);border-right:1px solid var(--border);position:sticky;top:0;cursor:pointer;white-space:nowrap;z-index:2;user-select:none}
+  table.master th:hover{color:var(--pink-text)}
+  table.master th.sort-active{color:var(--pink-text)}
   table.master td{padding:6px 8px;border-bottom:1px solid var(--border);border-right:1px solid var(--border);vertical-align:top;word-wrap:break-word;white-space:normal;max-width:300px}
   table.master tr:hover td{background:rgba(255,0,110,.03)}
   table.master tr:nth-child(even) td{background:rgba(255,255,255,.015)}
   table.master td.thumb-cell{width:44px;padding:4px;vertical-align:middle}
   table.master .row-thumb{width:36px;height:36px;background:var(--panel-2);border-radius:4px;background-size:cover;background-position:center;cursor:pointer}
-  table.master input,table.master select{background:transparent;border:1px solid transparent;padding:4px 6px;border-radius:3px;font-size:12px;width:100%;color:var(--text);font-family:inherit}
+  table.master input,table.master select{background:transparent;border:1px solid transparent;padding:4px 6px;border-radius:3px;font-size:13px;width:100%;color:var(--text);font-family:inherit}
   table.master input:hover,table.master select:hover{border-color:var(--border)}
   table.master input:focus,table.master select:focus,table.master textarea:focus{border-color:var(--pink);background:var(--panel-2);outline:none}
-  table.master textarea{background:transparent;border:1px solid transparent;padding:4px 6px;border-radius:3px;font-size:12px;width:100%;color:var(--text);font-family:inherit;resize:vertical;min-height:60px}
+  table.master textarea{background:transparent;border:1px solid transparent;padding:4px 6px;border-radius:3px;font-size:13px;width:100%;color:var(--text);font-family:inherit;resize:vertical;min-height:60px}
   table.master input[type=number]{text-align:right;font-variant-numeric:tabular-nums}
   .table-img-strip{display:flex;gap:3px;flex-wrap:wrap}
   .table-img-strip .timg{width:32px;height:32px;border-radius:3px;background-size:cover;background-position:center;background-color:var(--panel-2);cursor:pointer;flex-shrink:0}
-  table.master .cell-formula{color:var(--pink);font-weight:600;text-align:right;font-variant-numeric:tabular-nums;padding:4px 8px;font-size:12px}
-  table.master .cell-computed{color:var(--muted);font-style:italic;text-align:right;padding:4px 8px;font-size:11px}
-  table.master .row-num{color:var(--muted);font-size:10px;text-align:center;width:30px;padding:4px}
+  table.master .cell-formula{color:var(--pink-text);font-weight:600;text-align:right;font-variant-numeric:tabular-nums;padding:4px 8px;font-size:13px}
+  table.master .cell-computed{color:var(--muted);font-style:italic;text-align:right;padding:4px 8px;font-size:13px}
+  table.master .row-num{color:var(--muted);font-size:13px;text-align:center;width:30px;padding:4px}
   .table-toolbar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:3}
-  .table-toolbar .count{font-size:11px;color:var(--muted)}
+  .table-toolbar .count{font-size:13px;color:var(--muted)}
   .table-summary{padding:12px 16px;background:var(--panel);border-top:2px solid var(--border)}
-  .table-summary b{color:var(--pink)}
+  .table-summary b{color:var(--pink-text)}
   .scorecard{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
   .score-tile{background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
-  .score-tile .score-label{font-size:9px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-weight:600}
+  .score-tile .score-label{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-weight:600}
   .score-tile .score-val{font-family:'Bebas Neue';font-size:24px;letter-spacing:1px;color:var(--text)}
-  .score-tile .score-sub{font-size:10px;color:var(--muted)}
+  .score-tile .score-sub{font-size:13px;color:var(--muted)}
   .score-tile.highlight{border-color:var(--pink);background:rgba(255,0,110,.06)}
-  .score-tile.highlight .score-val{color:var(--pink)}
+  .score-tile.highlight .score-val{color:var(--pink-text)}
   #scorecard{background:var(--panel);border-top:2px solid var(--border);padding:12px 16px;overflow-x:auto}
   /* Barcode field */
   .barcode-wrap{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
   .barcode-img{background:#fff;padding:8px 12px;border-radius:6px;display:inline-block;margin-top:4px}
   .barcode-img svg{display:block}
-  .api-cost-note{font-size:11px;color:var(--muted);margin-top:8px;padding:8px;background:var(--panel-2);border-radius:4px}
+  .api-cost-note{font-size:13px;color:var(--muted);margin-top:8px;padding:8px;background:var(--panel-2);border-radius:4px}
   /* Stock by size grid */
   .stock-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(95px,1fr));gap:10px}
   .stock-cell{background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:12px 10px;text-align:center}
   .stock-cell input{background:var(--panel);border:1px solid var(--border);color:var(--text);padding:8px 6px;border-radius:5px;width:100%;text-align:center;font-size:18px;font-weight:700;font-family:inherit}
   .stock-cell input:focus{outline:none;border-color:var(--pink)}
-  .stock-size{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:8px;font-weight:700}
+  .stock-size{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:8px;font-weight:700}
   .stock-cell.stock-total{background:rgba(255,0,110,.08);border-color:var(--pink)}
-  .stock-total-val{font-family:'Bebas Neue';font-size:30px;color:var(--pink);letter-spacing:1px;padding:2px 0;line-height:1.1}
+  .stock-total-val{font-family:'Bebas Neue';font-size:30px;color:var(--pink-text);letter-spacing:1px;padding:2px 0;line-height:1.1}
   /* ============ PIPELINE ============ */
   .pipeline{background:linear-gradient(135deg, rgba(255,0,110,.08) 0%, rgba(255,0,110,.02) 100%);border:1px solid var(--pink);border-radius:10px;padding:18px;margin-bottom:16px}
   .pipeline-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
-  .pipeline-title{font-family:'Bebas Neue';font-size:20px;letter-spacing:1px;color:var(--pink);display:flex;align-items:center;gap:8px}
+  .pipeline-title{font-family:'Bebas Neue';font-size:20px;letter-spacing:1px;color:var(--pink-text);display:flex;align-items:center;gap:8px}
   .slot-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}
   .slot{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px;position:relative;transition:border-color .15s}
   .slot.has-images{border-color:var(--muted)}
@@ -223,17 +222,17 @@
   .slot.extracting{border-color:var(--warn)}
   .slot-head{display:flex;align-items:center;justify-content:space-between}
   .slot-num{font-family:'Bebas Neue';font-size:14px;letter-spacing:1px;color:var(--muted)}
-  .slot-num .num{display:inline-flex;width:20px;height:20px;background:var(--panel-2);border-radius:50%;align-items:center;justify-content:center;font-size:11px;margin-right:6px;color:var(--text)}
+  .slot-num .num{display:inline-flex;width:20px;height:20px;background:var(--panel-2);border-radius:50%;align-items:center;justify-content:center;font-size:13px;margin-right:6px;color:var(--text)}
   .slot.extracted .num{background:var(--good);color:#000}
   .slot.failed .num{background:#f87171;color:#000}
   .slot.extracting .num{background:var(--warn);color:#000}
-  .slot-status-badge{font-size:9px;text-transform:uppercase;letter-spacing:1px;padding:2px 6px;border-radius:3px;background:var(--panel-2);color:var(--muted)}
+  .slot-status-badge{font-size:13px;text-transform:uppercase;letter-spacing:1px;padding:2px 6px;border-radius:3px;background:var(--panel-2);color:var(--muted)}
   .slot.extracted .slot-status-badge{background:var(--good);color:#000}
   .slot.failed .slot-status-badge{background:#f87171;color:#000}
   .slot.extracting .slot-status-badge{background:var(--warn);color:#000}
-  .slot-label{font-size:11px;color:var(--text);font-weight:500}
-  .slot-drop{border:2px dashed var(--border);border-radius:6px;padding:14px 8px;text-align:center;cursor:pointer;transition:all .15s;background:var(--panel-2);font-size:11px;color:var(--muted);min-height:80px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
-  .slot-drop:hover,.slot-drop.drag{border-color:var(--pink);color:var(--pink);background:rgba(255,0,110,.05)}
+  .slot-label{font-size:13px;color:var(--text);font-weight:500}
+  .slot-drop{border:2px dashed var(--border);border-radius:6px;padding:14px 8px;text-align:center;cursor:pointer;transition:all .15s;background:var(--panel-2);font-size:13px;color:var(--muted);min-height:80px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+  .slot-drop:hover,.slot-drop.drag{border-color:var(--pink);color:var(--pink-text);background:rgba(255,0,110,.05)}
   .slot:not(.has-images):not(.extracted):not(.extracting):not(.failed) .slot-drop{animation:slotPulse 2.5s ease-in-out infinite}
   @keyframes slotPulse{
     0%,100%{border-color:var(--border);box-shadow:0 0 0 0 rgba(255,0,110,0)}
@@ -241,16 +240,17 @@
   }
   .slot-thumbs{display:flex;gap:4px;flex-wrap:wrap}
   .slot-thumb{width:38px;height:38px;border-radius:4px;background-size:cover;background-position:center;background-color:var(--panel-2);position:relative;cursor:pointer}
-  .slot-thumb .del{position:absolute;top:-4px;right:-4px;background:#f87171;color:#fff;border:none;width:16px;height:16px;border-radius:50%;font-size:10px;cursor:pointer;line-height:1;display:none;align-items:center;justify-content:center}
+  .slot-thumb .del{position:absolute;top:-4px;right:-4px;background:#f87171;color:#fff;border:none;width:16px;height:16px;border-radius:50%;font-size:13px;cursor:pointer;line-height:1;display:none;align-items:center;justify-content:center}
   .slot-thumb:hover .del{display:flex}
   .slot-actions{display:flex;gap:4px;margin-top:auto}
-  .slot-btn{flex:1;background:var(--panel-2);border:1px solid var(--border);color:var(--text);padding:5px 8px;border-radius:4px;font-size:10px;cursor:pointer;font-family:inherit;text-transform:uppercase;letter-spacing:1px}
-  .slot-btn:hover:not(:disabled){border-color:var(--pink);color:var(--pink)}
-  .slot-btn:disabled{opacity:.4;cursor:not-allowed}
-  .slot-extracted-preview{font-size:10px;color:var(--muted);padding:6px;background:var(--panel-2);border-radius:4px;max-height:80px;overflow-y:auto;line-height:1.4}
+  .slot-btn{flex:1;background:var(--panel-2);border:1px solid var(--border);color:var(--text);padding:5px 8px;border-radius:4px;font-size:13px;cursor:pointer;font-family:inherit;text-transform:uppercase;letter-spacing:1px}
+  .slot-btn:hover:not(:disabled){border-color:var(--pink);color:var(--pink-text)}
+  .slot-btn{letter-spacing:0!important;white-space:nowrap;padding:6px 4px!important}
+  .section-title span,.section-title .small-action{font-family:'Inter',sans-serif;letter-spacing:0}
+  .slot-extracted-preview{font-size:13px;color:var(--muted);padding:6px;background:var(--panel-2);border-radius:4px;max-height:80px;overflow-y:auto;line-height:1.4}
   .slot-extracted-preview b{color:var(--text)}
   .pipeline-cta{display:flex;gap:8px;align-items:center}
-  .cta-big{flex:1;background:var(--pink);border:none;color:#fff;padding:12px;border-radius:6px;font-weight:600;cursor:pointer;font-family:inherit;font-size:13px;letter-spacing:1px;text-transform:uppercase;transition:background .15s}
+  .cta-big{flex:1;background:var(--pink-btn);border:none;color:#fff;padding:12px;border-radius:6px;font-weight:600;cursor:pointer;font-family:inherit;font-size:13px;letter-spacing:1px;text-transform:uppercase;transition:background .15s}
   .cta-big:hover:not(:disabled){background:var(--pink-dim)}
   .cta-big:disabled{background:var(--border);cursor:not-allowed;color:var(--muted)}
   /* Gallery */
@@ -258,26 +258,26 @@
   .gallery-section:focus-within{border-color:var(--pink);box-shadow:0 0 0 1px rgba(255,0,110,.15)}
   /* Manual override collapse */
   .manual-override{margin-top:20px;border-top:1px solid var(--border);padding-top:14px}
-  .override-toggle{background:transparent;border:1px solid var(--border);color:var(--text);padding:10px 14px;border-radius:6px;cursor:pointer;font-family:inherit;font-size:12px;width:100%;text-align:left;display:flex;align-items:center;justify-content:space-between}
+  .override-toggle{background:transparent;border:1px solid var(--border);color:var(--text);padding:10px 14px;border-radius:6px;cursor:pointer;font-family:inherit;font-size:13px;width:100%;text-align:left;display:flex;align-items:center;justify-content:space-between}
   .override-toggle:hover{border-color:var(--pink)}
-  .override-toggle.open{border-color:var(--pink);color:var(--pink)}
+  .override-toggle.open{border-color:var(--pink);color:var(--pink-text)}
   .override-content{display:none;margin-top:14px}
   .override-content.open{display:block}
   /* Extracted specs display */
   .specs-display{display:grid;grid-template-columns:repeat(auto-fill, minmax(200px, 1fr));gap:8px;margin-top:10px}
-  .spec-pill{background:var(--panel-2);border:1px solid var(--border);border-radius:6px;padding:8px 12px;font-size:11px}
-  .spec-pill b{display:block;color:var(--muted);text-transform:uppercase;font-size:9px;letter-spacing:1px;margin-bottom:2px;font-weight:600}
+  .spec-pill{background:var(--panel-2);border:1px solid var(--border);border-radius:6px;padding:8px 12px;font-size:13px}
+  .spec-pill b{display:block;color:var(--muted);text-transform:uppercase;font-size:13px;letter-spacing:1px;margin-bottom:2px;font-weight:600}
   .spec-pill span{color:var(--text)}
   /* Sizing chart data table */
-  .sizing-table{width:100%;border-collapse:collapse;margin-top:10px;font-size:11px}
-  .sizing-table th{background:var(--panel-2);padding:6px 8px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);border-bottom:1px solid var(--border)}
+  .sizing-table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}
+  .sizing-table th{background:var(--panel-2);padding:6px 8px;text-align:left;font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);border-bottom:1px solid var(--border)}
   .sizing-table td{padding:6px 8px;border-bottom:1px solid var(--border)}
-  .sizing-table td input{background:transparent;border:1px solid transparent;padding:2px 4px;border-radius:3px;color:var(--text);font-size:11px;width:60px;font-family:inherit}
+  .sizing-table td input{background:transparent;border:1px solid transparent;padding:2px 4px;border-radius:3px;color:var(--text);font-size:13px;width:60px;font-family:inherit}
   .sizing-table td input:hover{border-color:var(--border)}
   .sizing-table td input:focus{outline:none;border-color:var(--pink)}
   /* Sidebar resize */
   #sidebarResize{position:absolute;right:-3px;top:0;bottom:0;width:6px;cursor:ew-resize;z-index:10;background:transparent}
-  #sidebarResize:hover,#sidebarResize.dragging{background:var(--pink)}
+  #sidebarResize:hover,#sidebarResize.dragging{background:var(--pink-btn)}
   #sidebar{position:relative}
   /* Login screen */
   #loginScreen{position:fixed;inset:0;background:var(--bg);z-index:500;display:flex;align-items:center;justify-content:center}
@@ -285,34 +285,34 @@
   .login-box .brand{font-size:32px;margin-bottom:6px}
   .login-box .sub{color:var(--muted);font-size:13px;margin-bottom:24px}
   .login-box input{margin-bottom:12px}
-  .login-box .login-btn{width:100%;background:var(--pink);border:none;color:#fff;padding:12px;border-radius:6px;font-weight:600;cursor:pointer;font-family:inherit;font-size:14px;margin-bottom:10px}
+  .login-box .login-btn{width:100%;background:var(--pink-btn);border:none;color:#fff;padding:12px;border-radius:6px;font-weight:600;cursor:pointer;font-family:inherit;font-size:14px;margin-bottom:10px}
   .login-box .login-btn:hover{background:var(--pink-dim)}
   .login-box .login-btn:disabled{background:var(--border);cursor:not-allowed}
-  .login-box .login-msg{font-size:12px;min-height:20px;margin-top:8px}
+  .login-box .login-msg{font-size:13px;min-height:20px;margin-top:8px}
   .login-box .login-msg.ok{color:var(--good)}
   .login-box .login-msg.err{color:#f87171}
-  .login-box .skip{color:var(--muted);font-size:11px;cursor:pointer;text-decoration:underline;margin-top:14px;display:inline-block}
+  .login-box .skip{color:var(--muted);font-size:13px;cursor:pointer;text-decoration:underline;margin-top:14px;display:inline-block}
   .login-box .skip:hover{color:var(--text)}
-  .sync-badge{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);padding:4px 10px}
+  .sync-badge{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);padding:4px 10px}
   .sync-badge .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
   /* Motivational modal */
   .motive-modal{position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;z-index:400;animation:fadeIn .4s}
   .motive-box{background:linear-gradient(145deg, #1a1a1a 0%, #0a0a0a 100%);border:1px solid var(--pink);border-radius:16px;padding:40px 36px;max-width:440px;width:90%;text-align:center;position:relative;box-shadow:0 0 60px rgba(255,0,110,.15)}
   .motive-box .motive-emoji{font-size:48px;margin-bottom:16px}
   .motive-box .motive-quote{font-family:'Inter';font-size:16px;line-height:1.6;color:var(--text);margin-bottom:8px;font-style:italic}
-  .motive-box .motive-author{font-size:12px;color:var(--pink);margin-bottom:20px;letter-spacing:1px}
+  .motive-box .motive-author{font-size:13px;color:var(--pink-text);margin-bottom:20px;letter-spacing:1px}
   .motive-box .motive-dommie{font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:24px;padding:14px;background:rgba(255,0,110,.05);border-radius:8px;border:1px solid rgba(255,0,110,.15)}
-  .motive-box .motive-close{background:var(--pink);border:none;color:#fff;padding:12px 32px;border-radius:8px;font-weight:600;cursor:pointer;font-family:inherit;font-size:14px;letter-spacing:1px}
+  .motive-box .motive-close{background:var(--pink-btn);border:none;color:#fff;padding:12px 32px;border-radius:8px;font-weight:600;cursor:pointer;font-family:inherit;font-size:14px;letter-spacing:1px}
   .motive-box .motive-close:hover{background:var(--pink-dim)}
   @keyframes fadeIn{from{opacity:0}to{opacity:1}}
   /* Image lightbox */
   .lightbox{position:fixed;inset:0;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;z-index:600;cursor:zoom-out;animation:fadeIn .2s}
   .lightbox img{max-width:90vw;max-height:85vh;border-radius:8px;box-shadow:0 0 40px rgba(0,0,0,.5);object-fit:contain}
   .lightbox .lb-close{position:absolute;top:16px;right:20px;background:rgba(255,255,255,.15);border:none;color:#fff;width:36px;height:36px;border-radius:50%;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center}
-  .lightbox .lb-close:hover{background:var(--pink)}
+  .lightbox .lb-close:hover{background:var(--pink-btn)}
   .sync-online{background:var(--good)}
   .sync-offline{background:var(--warn)}
-  .sync-syncing{background:var(--pink);animation:syncPulse 1s infinite}
+  .sync-syncing{background:var(--pink-btn);animation:syncPulse 1s infinite}
   @keyframes syncPulse{0%,100%{opacity:1}50%{opacity:.3}}
 </style>
 </head>
@@ -326,7 +326,7 @@
     <button class="login-btn" id="loginBtn" onclick="doLogin()">Sign In</button>
     <button class="login-btn" id="signupBtn" onclick="doSignup()" style="background:var(--panel-2);color:var(--text);border:1px solid var(--border);margin-top:0">Create Account</button>
     <div class="login-msg" id="loginMsg"></div>
-    <div id="loginStatus" style="font-size:10px;color:var(--muted);margin-top:6px"></div>
+    <div id="loginStatus" style="font-size:13px;color:var(--muted);margin-top:6px"></div>
     <div class="skip" onclick="skipLogin()">Continue without account (offline only)</div>
   </div>
 </div>
@@ -340,7 +340,7 @@
     </div>
     <button class="btn" id="viewToggle" onclick="toggleView()">📋 Table View</button>
     <button class="btn" onclick="exportBackup()" title="Save full backup NOW" style="background:var(--good);border-color:var(--good);color:#000;font-weight:600">💾 Backup</button>
-    <button class="btn" onclick="doLogout()" title="Sign out" style="font-size:11px">Sign Out</button>
+    <button class="btn" onclick="doLogout()" title="Sign out" style="font-size:13px">Sign Out</button>
     <button class="btn" onclick="openRegister()" title="Every SKU and barcode issued, with a duplicate check">🏷 Codes</button>
     <button class="btn" onclick="openSettings()">⚙ Settings</button>
     <div style="position:relative">
@@ -1094,7 +1094,7 @@ async function renderList(){
         <div class="product-code">${escapeHtml(p.code||'no code')}</div>
       </div>
     </div>
-  `).join('') || '<div style="padding:20px;text-align:center;color:var(--muted);font-size:12px">No products yet.<br>Click "+ Add Product" or "+70" to start.</div>';
+  `).join('') || '<div style="padding:20px;text-align:center;color:var(--muted);font-size:13px">No products yet.<br>Click "+ Add Product" or "+70" to start.</div>';
   // Load thumbs async
   for (const p of filtered) {
     const thumbId = (p.slot1ImageIds&&p.slot1ImageIds[0]) || (p.galleryImageIds&&p.galleryImageIds[0]) || (p.imageIds&&p.imageIds[0]);
@@ -1114,7 +1114,7 @@ async function renderEditor(){
     ed.innerHTML = `<div class="empty-state">
       <h2>Welcome to FashionKiller Intake</h2>
       <p>Add your first product to get started.</p>
-      <p style="margin-top:14px;font-size:11px">Did you know? You can use copy / paste to add images directly to the Product Cards</p>
+      <p style="margin-top:14px;font-size:13px">Did you know? You can use copy / paste to add images directly to the Product Cards</p>
     </div>`;
     return;
   }
@@ -1126,10 +1126,10 @@ async function renderEditor(){
         <div class="save-indicator"><span class="save-dot"></span><span id="saveText">Auto-saved</span></div>
       </div>
       <div class="nav-row">
+        <button class="btn btn-primary" onclick="openSmartImport()" title="Auto-fill from a supplier page">✨ Smart Import</button>
+        <button class="btn" onclick="duplicateProduct()" title="Copy this product as a new entry">⎘ Duplicate</button>
         <button class="btn" onclick="navProduct(-1)" ${idx===0?'disabled':''}>← Prev</button>
         <button class="btn" onclick="navProduct(1)" ${idx===state.products.length-1?'disabled':''}>Next →</button>
-        <button class="btn" onclick="openSmartImport()" title="Auto-fill from a supplier page">✨ Smart Import</button>
-        <button class="btn" onclick="duplicateProduct()" title="Copy this product as a new entry">⎘ Duplicate</button>
         <button class="btn" onclick="deleteProduct()" style="color:#f87171">🗑</button>
       </div>
     </div>
@@ -1138,7 +1138,7 @@ async function renderEditor(){
     <div class="pipeline">
       <div class="pipeline-head">
         <div class="pipeline-title">✨ INTAKE PIPELINE</div>
-        <div style="font-size:11px;color:var(--muted)">Screenshot each section from the supplier page → Extract All → review below</div>
+        <div style="font-size:13px;color:var(--muted)">Screenshot each section from the supplier page → Extract product info → review below</div>
       </div>
       <div class="slot-grid">
         ${renderSlot(p, 1, 'Product Image', 'Product photo with price visible')}
@@ -1146,8 +1146,8 @@ async function renderEditor(){
         ${renderSlot(p, 3, 'Product Details', 'Product specs table')}
       </div>
       <div class="pipeline-cta">
-        <button class="cta-big" onclick="runPipeline()" ${pipelineReady(p) ? '' : 'disabled'}>
-          ${pipelineReady(p) ? randomCTA() : 'Upload images to any slot to begin'}
+        <button class="cta-big" onclick="runPipeline()" ${pipelineReady(p) ? '' : 'disabled title="Add an image to any slot first"'}>
+          Extract product info
         </button>
       </div>
     </div>
@@ -1157,7 +1157,7 @@ async function renderEditor(){
 
     <!-- Gallery -->
     <div class="gallery-section">
-      <div class="section-title" style="margin-bottom:10px">Gallery Images <span style="font-size:11px;color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0">— additional product photos (no AI, just storage)</span></div>
+      <div class="section-title" style="margin-bottom:10px">Gallery Images <span style="font-size:13px;color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0">— additional product photos (no AI, just storage)</span></div>
       <div class="dropzone" id="dropGallery" onclick="document.getElementById('galleryIn').click()">
         <div>Drag images here, click to pick, or <kbd>Cmd/Ctrl+V</kbd> paste</div>
         <div class="dropzone-hint" style="margin-top:4px">For additional product shots, colour variants, detail photos</div>
@@ -1248,7 +1248,7 @@ async function renderEditor(){
       <div class="field-grid">
         <div class="field">
           <label>Total Stock (sum of all colours and sizes)</label>
-          <input type="number" id="totalStockOut" value="${calcTotalStock(p)}" disabled style="background:var(--panel-2);color:var(--pink);font-weight:600">
+          <input type="number" id="totalStockOut" value="${calcTotalStock(p)}" disabled style="background:var(--panel-2);color:var(--pink-text);font-weight:600">
         </div>
         <div class="field">
           <label>Weight (grams) — for shipping calc</label>
@@ -1530,11 +1530,7 @@ document.addEventListener('paste', e=>{
   // Smart Import open: the image belongs to the modal, not the product behind it
   if (siPage?.ext) return;
   if (document.getElementById('siDrop')) {
-    // On the text tab, a clipboard that also carries text is a normal text paste
-    const onTextTab = document.getElementById('siText').classList.contains('active');
-    if (onTextTab && e.clipboardData.getData('text/plain')) return;
     e.preventDefault();
-    if (onTextTab) document.getElementById('siTabImage').click();
     handleSiImage(files[0]);
     return;
   }
@@ -1625,7 +1621,7 @@ function openSettings(){
     </div>
     <div style="border-top:1px solid var(--border);padding-top:14px;margin-top:14px">
       <label style="display:block;margin-bottom:8px">⚠ Restore from backup</label>
-      <input type="file" accept=".zip" onchange="restoreBackup(this.files[0]);this.closest('.modal-bg').remove()" style="font-size:11px">
+      <input type="file" accept=".zip" onchange="restoreBackup(this.files[0]);this.closest('.modal-bg').remove()" style="font-size:13px">
       <div class="help">Loads a previously exported backup .zip. Replaces all current data.</div>
     </div>
     <div class="modal-actions">
@@ -2026,29 +2022,29 @@ async function renderTable(){
 
     return `<tr>
       <td class="row-num" style="vertical-align:middle">${i+1}</td>
-      <td><div class="table-img-strip" id="imgstrip-${p.id}">${allImgs.map(id=>`<div class="timg" id="timg-${p.id}-${id}" onclick="openLightboxFromId('${id}')"></div>`).join('')}${allImgs.length===0?'<span style="font-size:10px;color:var(--muted)">-</span>':''}</div></td>
+      <td><div class="table-img-strip" id="imgstrip-${p.id}">${allImgs.map(id=>`<div class="timg" id="timg-${p.id}-${id}" onclick="openLightboxFromId('${id}')"></div>`).join('')}${allImgs.length===0?'<span style="font-size:13px;color:var(--muted)">-</span>':''}</div></td>
       <td><input value="${escapeAttr(p.code)}" onchange="updField('${p.id}','code',this.value)" placeholder="SKU" style="width:100px"></td>
       <td><textarea oninput="updField('${p.id}','name',this.value)" style="min-width:180px;min-height:40px">${escapeHtml(p.name||'')}</textarea></td>
       <td><textarea oninput="updField('${p.id}','shortDescription',this.value)" style="min-width:180px;min-height:40px">${escapeHtml(p.shortDescription||'')}</textarea></td>
       <td><textarea oninput="updField('${p.id}','description',this.value)" placeholder="Full description...">${escapeHtml(p.description||'')}</textarea></td>
-      <td style="font-size:10px">${escapeHtml(sizesStr)}</td>
-      <td style="font-size:10px">${escapeHtml(p.colours.join(', '))}</td>
-      <td style="text-align:center;font-weight:600;color:var(--pink);vertical-align:middle">${totalStock||''}</td>
+      <td style="font-size:13px">${escapeHtml(sizesStr)}</td>
+      <td style="font-size:13px">${escapeHtml(p.colours.join(', '))}</td>
+      <td style="text-align:center;font-weight:600;color:var(--pink-text);vertical-align:middle">${totalStock||''}</td>
       <td><input type="number" step="0.01" value="${p.costPrice}" oninput="updField('${p.id}','costPrice',this.value);renderTable()" style="width:80px"></td>
       <td><input type="number" step="0.01" value="${p.dutyMultiplier||'1.34'}" oninput="updField('${p.id}','dutyMultiplier',this.value);renderTable()" style="width:60px"></td>
       <td class="cell-formula" title="= Wholesale x Duty">${landed ? fmt(landed) : ''}</td>
       <td><input type="number" step="0.01" value="${p.retailPrice}" oninput="updField('${p.id}','retailPrice',this.value);renderTable()" style="width:80px"></td>
       <td class="cell-formula" style="color:${profitColor}" title="= Retail - Cost (${margin.toFixed(0)}% margin)">${retail ? fmt(profit) : ''}</td>
       <td><input value="${escapeAttr(p.category)}" oninput="updField('${p.id}','category',this.value)" style="width:110px"></td>
-      <td style="font-size:10px">${escapeHtml(sp.material||'')}</td>
-      <td style="font-size:10px">${escapeHtml(sp.fit||'')}</td>
-      <td style="font-size:10px">${escapeHtml(sp.style||'')}</td>
-      <td style="font-size:10px">${escapeHtml(sp.season||'')}</td>
-      <td style="font-size:10px">${escapeHtml(sp.sleeve_length||'')}</td>
-      <td style="font-size:10px">${escapeHtml(sp.collar||'')}</td>
-      <td style="font-size:10px">${escapeHtml(sp.pattern_type||'')}</td>
-      <td style="font-size:10px">${escapeHtml(sp.length_category||'')}</td>
-      <td style="font-size:10px">${escapeHtml(sp.feature||'')}</td>
+      <td style="font-size:13px">${escapeHtml(sp.material||'')}</td>
+      <td style="font-size:13px">${escapeHtml(sp.fit||'')}</td>
+      <td style="font-size:13px">${escapeHtml(sp.style||'')}</td>
+      <td style="font-size:13px">${escapeHtml(sp.season||'')}</td>
+      <td style="font-size:13px">${escapeHtml(sp.sleeve_length||'')}</td>
+      <td style="font-size:13px">${escapeHtml(sp.collar||'')}</td>
+      <td style="font-size:13px">${escapeHtml(sp.pattern_type||'')}</td>
+      <td style="font-size:13px">${escapeHtml(sp.length_category||'')}</td>
+      <td style="font-size:13px">${escapeHtml(sp.feature||'')}</td>
       <td><textarea oninput="updField('${p.id}','keywords',this.value)" style="min-width:160px;min-height:40px" placeholder="SEO keywords...">${escapeHtml(p.keywords||'')}</textarea></td>
       <td><input value="${escapeAttr(p.supplierName)}" oninput="updField('${p.id}','supplierName',this.value)" style="width:90px"></td>
       <td style="vertical-align:middle"><div class="status-dot status-${statusOf(p)}" style="display:inline-block" title="${statusOf(p)}"></div></td>
@@ -2064,7 +2060,7 @@ async function renderTable(){
     <div class="table-toolbar">
       <span class="count">${totalProducts} products - ${completeProducts} complete - ${totalStockAll} total units</span>
       <span style="flex:1"></span>
-      <button class="btn" onclick="exportFKStockList()" style="font-size:11px;padding:5px 10px">Export this view to XLSX</button>
+      <button class="btn" onclick="exportFKStockList()" style="font-size:13px;padding:5px 10px">Export this view to XLSX</button>
     </div>
     <div style="overflow:auto;flex:1">
       <table class="master">
@@ -2202,7 +2198,7 @@ function renderScorecard(){
   el.innerHTML = `<div class="scorecard">
     <div class="score-tile">
       <div class="score-label">Products${isFiltered?' (filtered)':''}</div>
-      <div class="score-val">${totalProducts}${isFiltered?'<span style="font-size:12px;color:var(--muted)"> / '+state.products.length+'</span>':''}</div>
+      <div class="score-val">${totalProducts}${isFiltered?'<span style="font-size:13px;color:var(--muted)"> / '+state.products.length+'</span>':''}</div>
       <div class="score-sub">${completeProducts} reviewed</div>
     </div>
     <div class="score-tile">
@@ -2264,53 +2260,26 @@ function openSmartImport(){
   const m = document.createElement('div');
   m.className = 'modal-bg';
   m.innerHTML = `<div class="modal modal-lg">
-    <h3>✨ Smart Import — Auto-fill from supplier page</h3>
-    <p style="font-size:12px;color:var(--muted);margin-bottom:14px">Paste the supplier page text or a screenshot. Claude AI will extract the product details and fill them in for you. Review before applying.</p>
-    <div class="tabs">
-      <button class="tab active" onclick="siTab('text')">📝 Paste Text</button>
-      <button class="tab" id="siTabImage" onclick="siTab('image')">🖼️ Paste Screenshot</button>
+    <h3>✨ Smart Import: auto-fill from supplier page</h3>
+    <p class="var-help" style="margin:0 0 14px">Paste a full-page screenshot of the supplier page. It fills the photo, sizing chart and product details. Check them before applying.</p>
+    <div class="dropzone" id="siDrop" onclick="document.getElementById('siImgIn').click()" style="padding:30px">
+      <div>Paste screenshot (Cmd/Ctrl+V), drag image, or click to pick</div>
     </div>
-    <div id="siText" class="tab-pane active">
-      <div class="field" style="margin-bottom:10px">
-        <label>Supplier URL (for record-keeping)</label>
-        <input id="siUrl" placeholder="https://supplier.com/product/...">
-      </div>
-      <div class="field">
-        <label>Page text — open the supplier page, Cmd/Ctrl+A then Cmd/Ctrl+C, then paste here</label>
-        <textarea id="siPaste" rows="10" placeholder="Paste raw page content here..." style="font-family:monospace;font-size:11px"></textarea>
-      </div>
-    </div>
-    <div id="siImage" class="tab-pane">
-      <div class="dropzone" id="siDrop" onclick="document.getElementById('siImgIn').click()" style="padding:30px">
-        <div>Paste screenshot (Cmd/Ctrl+V), drag image, or click to pick</div>
-        <div class="dropzone-hint" style="margin-top:6px">A full-page screenshot fills all three slots: photo, sizing chart and product details</div>
-      </div>
-      <input type="file" id="siImgIn" accept="image/*" style="display:none">
-      <div id="siImgPreview" style="margin-top:10px"></div>
-      <div class="field" style="margin-top:10px">
-        <label>Supplier URL (optional — for record-keeping)</label>
-        <input id="siUrl2" placeholder="https://supplier.com/product/...">
-      </div>
+    <input type="file" id="siImgIn" accept="image/*" style="display:none" onchange="handleSiImage(this.files[0]);this.value=''">
+    <div id="siImgPreview" style="margin-top:10px"></div>
+    <div class="field" style="margin-top:10px">
+      <label for="siUrl2">Supplier URL (optional, for record-keeping)</label>
+      <input id="siUrl2" placeholder="https://supplier.com/product/...">
     </div>
     <div id="siResult" style="margin-top:14px"></div>
-    <div class="api-cost-note">💡 A full-page screenshot uses roughly 3–4¢ (US) in API tokens, pasted text about 1¢.</div>
+    <div class="api-cost-note">💡 A full-page screenshot uses roughly 3–4¢ (US) in API tokens.</div>
     <div class="modal-actions">
       <button class="btn" onclick="this.closest('.modal-bg').remove()">Cancel</button>
       <button class="btn btn-primary" id="siExtractBtn" onclick="runSmartImport()">Extract with AI</button>
     </div>
   </div>`;
   document.body.appendChild(m);
-  // Wire up image dropzone
-  setTimeout(()=>{
-    attachDrop('siDrop', files=>handleSiImage(files[0]));
-    document.getElementById('siImgIn').onchange = e=>handleSiImage(e.target.files[0]);
-  }, 50);
-}
-function siTab(t){
-  document.querySelectorAll('.tab').forEach(el=>el.classList.remove('active'));
-  document.querySelectorAll('.tab-pane').forEach(el=>el.classList.remove('active'));
-  event.target.classList.add('active');
-  document.getElementById('si'+t.charAt(0).toUpperCase()+t.slice(1)).classList.add('active');
+  attachDrop('siDrop', files=>handleSiImage(files[0]));
 }
 async function handleSiImage(file){
   if (!file || !file.type.startsWith('image/')) return;
@@ -2325,112 +2294,12 @@ async function handleSiImage(file){
   document.getElementById('siImgPreview').innerHTML = `<div class="image-tile" style="width:200px;height:200px;background-image:url(${url})"></div>`;
 }
 
-async function runSmartImport(){
-  const btn = document.getElementById('siExtractBtn');
-  const isImage = document.getElementById('siImage').classList.contains('active');
-  let messages;
-  const schema = `Return ONLY valid JSON, no markdown, no preamble. Schema:
-{
-  "name": "product name (string)",
-  "shortDescription": "one catchy line for product card (string, ~10 words)",
-  "description": "full product description (2-4 sentences, retail tone)",
-  "category": "best-fit category like 'Dresses' or 'Tops > Blouses' (string)",
-  "tags": "comma-separated relevant tags (string)",
-  "keywords": "comma-separated SEO keywords for South African market (string)",
-  "sizes": ["XS","S","M","L"],
-  "colours": ["Black","Red"],
-  "price": number or null,
-  "currency": "ZAR" or "USD" or "EUR" or "CNY" etc,
-  "image_urls": ["https://full-image-urls"],
-  "supplier_url": "URL if visible in content"
-}
-If a field cannot be determined, use null or empty array. Be especially careful to extract ALL image URLs found.`;
-
-  if (isImage) {
-    if (!siPage){ alert('Please paste or upload a screenshot first'); return; }
-    return runPageImport(btn);
-  } else {
-    const text = document.getElementById('siPaste').value.trim();
-    if (!text){ alert('Please paste page text first'); return; }
-    messages = [{role:'user', content:`Extract product data from this fashion e-commerce page content.\n\n${schema}\n\nPage content:\n${text.slice(0,15000)}`}];
-  }
-
-  btn.disabled = true;
-  btn.innerHTML = '<span class="spinner"></span> Extracting...';
-  try {
-    const extracted = await callClaude(messages);
-    showSiResult(extracted);
-  } catch(e){
-    document.getElementById('siResult').innerHTML = `<div style="color:#f87171;padding:10px">Extraction failed: ${escapeHtml(e.message)}. Try again or fall back to manual entry.</div>`;
-  } finally {
-    btn.disabled = false;
-    btn.textContent = 'Extract with AI';
-  }
+function runSmartImport(){
+  if (!siPage){ alert('Please paste or upload a screenshot first'); return; }
+  return runPageImport(document.getElementById('siExtractBtn'));
 }
 
-function showSiResult(ex){
-  const p = active();
-  const supplierUrl = (document.getElementById('siUrl')?.value || document.getElementById('siUrl2')?.value || ex.supplier_url || '').trim();
-  const fields = [
-    {k:'name', label:'Name', val:ex.name},
-    {k:'shortDescription', label:'Short Desc', val:ex.shortDescription},
-    {k:'description', label:'Description', val:ex.description},
-    {k:'category', label:'Category', val:ex.category},
-    {k:'tags', label:'Tags', val:ex.tags},
-    {k:'keywords', label:'Keywords', val:ex.keywords},
-    {k:'sizes', label:'Sizes', val:ex.sizes, isArr:true},
-    {k:'colours', label:'Colours', val:ex.colours, isArr:true},
-    {k:'costPrice', label:'Price', val:ex.price},
-  ];
-  const html = `
-    <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:8px">
-      <div style="font-family:'Bebas Neue';font-size:18px;color:var(--pink);margin-bottom:10px">Extracted — review and apply</div>
-      ${fields.filter(f=>f.val!=null && f.val!=='' && (!f.isArr || f.val.length)).map(f=>`
-        <div class="extracted-row">
-          <input type="checkbox" id="si-${f.k}" checked>
-          <div class="field-label">${f.label}</div>
-          <div class="old-val">${f.isArr ? (p[f.k]||[]).join(', ') : escapeHtml(p[f.k]||'(empty)')}</div>
-          <div class="new-val">${f.isArr ? f.val.join(', ') : escapeHtml(String(f.val))}</div>
-        </div>
-      `).join('')}
-      ${ex.image_urls && ex.image_urls.length ? `
-        <div style="margin-top:14px">
-          <div class="field-label" style="color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Image URLs found (right-click → Save image, then drag into the product card):</div>
-          <div class="extracted-img-row">
-            ${ex.image_urls.map(u=>`<a href="${escapeAttr(u)}" target="_blank" style="background-image:url(${escapeAttr(u)})" title="${escapeAttr(u)}"></a>`).join('')}
-          </div>
-        </div>
-      ` : ''}
-      <div class="modal-actions" style="margin-top:14px">
-        <button class="btn btn-primary" onclick="applySmartImport(${JSON.stringify(ex).replace(/"/g,'&quot;')}, '${escapeAttr(supplierUrl)}')">Apply Selected to Product</button>
-      </div>
-    </div>
-  `;
-  document.getElementById('siResult').innerHTML = html;
-}
 
-async function applySmartImport(ex, supplierUrl){
-  const p = active();
-  const map = {
-    name:'name', shortDescription:'shortDescription', description:'description',
-    category:'category', tags:'tags', keywords:'keywords'
-  };
-  for (const [src, dst] of Object.entries(map)){
-    const cb = document.getElementById('si-'+src);
-    if (cb && cb.checked && ex[src]) p[dst] = ex[src];
-  }
-  offer(p, document.getElementById('si-colours')?.checked && Array.isArray(ex.colours) ? ex.colours : [], document.getElementById('si-sizes')?.checked && Array.isArray(ex.sizes) ? ex.sizes : []);
-  if (document.getElementById('si-costPrice')?.checked && ex.price){
-    // If currency is foreign, store as cost; user will adjust
-    p.costPrice = ex.price;
-  }
-  if (supplierUrl) p.supplierUrl = supplierUrl;
-  await saveProduct(p);
-  document.querySelector('.modal-bg')?.remove();
-  renderEditor();
-  renderList();
-  showToast('✓ Imported! Review and adjust as needed.');
-}
 
 // ============ SMART IMPORT: FULL-PAGE SCREENSHOT ============
 // One screenshot fills all three slots. The AI finds each region on slices of the page,
@@ -3093,26 +2962,6 @@ function blobToDataUrl(blob){
 // ============ INTAKE PIPELINE ============
 // ============ SIZES SECTION (category-aware) ============
 
-const CTA_PHRASES = [
-  "⚡ LET'S GO",
-  "🔥 LET'S GO",
-  "💅 LET'S GO",
-  "🚀 LET'S GO",
-  "👑 SEND IT",
-  "💎 LET'S GO",
-  "🦋 MAKE THE MAGIC HAPPEN",
-  "⚡ EXTRACT",
-  "🔥 LET'S GO",
-  "💪 CLICK FOR THE WIN",
-  "🎯 LET'S GO",
-  "🤫 LET'S GO",
-  "🎸 LET'S GO",
-  "😏 LET'S GO",
-  "🐔 LET'S GO",
-  "💥 LET'S GO",
-  "🌶️ LET'S GO",
-];
-function randomCTA(){ return CTA_PHRASES[Math.floor(Math.random()*CTA_PHRASES.length)]; }
 
 function renderSlot(p, n, label, hint){
   const imgIds = p['slot'+n+'ImageIds'] || [];
@@ -3128,7 +2977,7 @@ function renderSlot(p, n, label, hint){
       </div>
       <div class="slot-drop" id="slotDrop${n}" onclick="document.getElementById('slotIn${n}').click()">
         <div>📎 Drop / paste / click</div>
-        <div style="font-size:10px;opacity:.7">${hint}</div>
+        <div>${hint}</div>
       </div>
       <input type="file" id="slotIn${n}" multiple accept="image/*" style="display:none" onchange="addSlotImages(${n},this.files);this.value=''">
       <div class="slot-thumbs" id="slotThumbs${n}"></div>
@@ -3141,38 +2990,37 @@ function renderSlot(p, n, label, hint){
   `;
 }
 
+let thumbDraw = 0, galleryDraw = 0;
+// The editor can be redrawn while images are still loading. Only the newest draw may touch the page,
+// and it replaces what is there: adding to it showed every photo two or three times.
 async function renderSlotThumbs(p){
-  for (const n of [1,2,3]){
-    const grid = document.getElementById('slotThumbs'+n);
-    if (!grid) continue;
-    grid.innerHTML = '';
-    const ids = p['slot'+n+'ImageIds'] || [];
-    for (const id of ids){
-      const url = await loadImage(id);
-      if (!url) continue;
+  const draw = ++thumbDraw;
+  const slots = await Promise.all([1,2,3].map(n => Promise.all((p['slot'+n+'ImageIds']||[]).map(async id => ({id, url: await loadImage(id)})))));
+  if (draw !== thumbDraw || p !== active()) return;
+  slots.forEach((imgs, i) => {
+    const n = i+1;
+    document.getElementById('slotThumbs'+n)?.replaceChildren(...imgs.filter(x => x.url).map(({id, url}) => {
       const div = document.createElement('div');
       div.className = 'slot-thumb';
       div.style.backgroundImage = `url(${url})`;
       div.onclick = e => { e.stopPropagation(); openLightbox(url); };
-      div.innerHTML = `<button class="del" onclick="event.stopPropagation();removeSlotImage(${n},'${id}')">×</button>`;
-      grid.appendChild(div);
-    }
-  }
+      div.innerHTML = `<button class="del" aria-label="Remove image" onclick="event.stopPropagation();removeSlotImage(${n},'${id}')">×</button>`;
+      return div;
+    }));
+  });
 }
 
 async function renderGalleryThumbs(p){
-  const grid = document.getElementById('galleryGrid');
-  if (!grid) return;
-  grid.innerHTML = '';
-  for (const id of (p.galleryImageIds||[])){
-    const url = await loadImage(id);
-    if (!url) continue;
+  const draw = ++galleryDraw;
+  const imgs = await Promise.all((p.galleryImageIds||[]).map(async id => ({id, url: await loadImage(id)})));
+  if (draw !== galleryDraw || p !== active()) return;
+  document.getElementById('galleryGrid')?.replaceChildren(...imgs.filter(x => x.url).map(({id, url}) => {
     const tile = document.createElement('div');
     tile.className = 'image-tile';
     tile.style.backgroundImage = `url(${url})`;
-    tile.innerHTML = `<button class="remove" onclick="removeGalleryImage('${id}')">×</button>`;
-    grid.appendChild(tile);
-  }
+    tile.innerHTML = `<button class="remove" aria-label="Remove photo" onclick="removeGalleryImage('${id}')">×</button>`;
+    return tile;
+  }));
 }
 
 function pipelineReady(p){
@@ -3431,15 +3279,15 @@ async function runPipeline(){
 function renderExtractedPreview(p){
   const hasData = p.name || Object.keys(p.specs||{}).length || (p.sizingChartData||[]).length;
   if (!hasData) return '';
-  let html = '<div class="gallery-section"><div class="section-title" style="margin-bottom:10px">📊 Extracted Data <span style="font-size:11px;color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0">— review and edit as needed</span></div>';
+  let html = '<div class="gallery-section"><div class="section-title" style="margin-bottom:10px">📊 Extracted Data <span style="font-size:13px;color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0">— review and edit as needed</span></div>';
   if (p.name || p.shortDescription){
     html += `<div style="margin-bottom:14px">`;
     if (p.name) html += `<div style="font-family:'Bebas Neue';font-size:20px;letter-spacing:1px;color:var(--text);margin-bottom:4px">${escapeHtml(p.name)}</div>`;
-    if (p.shortDescription) html += `<div style="font-style:italic;color:var(--muted);font-size:12px;margin-bottom:6px">${escapeHtml(p.shortDescription)}</div>`;
+    if (p.shortDescription) html += `<div style="font-style:italic;color:var(--muted);font-size:13px;margin-bottom:6px">${escapeHtml(p.shortDescription)}</div>`;
     html += `</div>`;
   }
   if (Object.keys(p.specs||{}).length){
-    html += '<div style="margin-bottom:12px"><div style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-weight:600;margin-bottom:6px">Product Details</div><div class="specs-display">';
+    html += '<div style="margin-bottom:12px"><div style="font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-weight:600;margin-bottom:6px">Product Details</div><div class="specs-display">';
     const specLabels = {material:'Material', fit:'Fit', style:'Style', season:'Season', sleeve_length:'Sleeve', collar:'Collar', pattern_type:'Pattern', length_category:'Length', feature:'Feature'};
     for (const [k, v] of Object.entries(p.specs)){
       if (!v) continue;
@@ -3448,16 +3296,16 @@ function renderExtractedPreview(p){
     html += '</div></div>';
   }
   if (p.careInstructions || p.modelInfo){
-    html += '<div style="display:flex;gap:12px;margin-bottom:12px;font-size:11px">';
-    if (p.careInstructions) html += `<div><b style="color:var(--muted);text-transform:uppercase;letter-spacing:1px;font-size:9px">Care:</b> ${escapeHtml(p.careInstructions)}</div>`;
-    if (p.modelInfo) html += `<div><b style="color:var(--muted);text-transform:uppercase;letter-spacing:1px;font-size:9px">Model:</b> ${escapeHtml(p.modelInfo)}</div>`;
+    html += '<div style="display:flex;gap:12px;margin-bottom:12px;font-size:13px">';
+    if (p.careInstructions) html += `<div><b style="color:var(--muted);text-transform:uppercase;letter-spacing:1px;font-size:13px">Care:</b> ${escapeHtml(p.careInstructions)}</div>`;
+    if (p.modelInfo) html += `<div><b style="color:var(--muted);text-transform:uppercase;letter-spacing:1px;font-size:13px">Model:</b> ${escapeHtml(p.modelInfo)}</div>`;
     html += '</div>';
   }
   if ((p.sizingChartData||[]).length){
     const allKeys = new Set();
     p.sizingChartData.forEach(r => Object.keys(r).forEach(k => { if (k !== 'size' && k !== 'units') allKeys.add(k); }));
     const keys = [...allKeys];
-    html += `<div style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-weight:600;margin-bottom:4px">Sizing (${p.sizingChartData[0].units||'cm'})</div>`;
+    html += `<div style="font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-weight:600;margin-bottom:4px">Sizing (${p.sizingChartData[0].units||'cm'})</div>`;
     html += '<table class="sizing-table"><thead><tr><th>Size</th>' + keys.map(k=>`<th>${k}</th>`).join('') + '</tr></thead><tbody>';
     p.sizingChartData.forEach((r, i) => {
       html += `<tr><td><b>${escapeHtml(r.size)}</b></td>` + keys.map(k=>`<td><input value="${r[k]||''}" onchange="updSizing(${i},'${k}',this.value)"></td>`).join('') + '</tr>';
@@ -4153,7 +4001,7 @@ function openXlsxImport(){
       <label>Select your .xlsx or .csv file</label>
       <input type="file" id="xlsxImportFile" accept=".xlsx,.xls,.csv" style="margin-top:6px">
     </div>
-    <div id="xlsxImportPreview" style="font-size:12px;color:var(--muted);margin-bottom:14px"></div>
+    <div id="xlsxImportPreview" style="font-size:13px;color:var(--muted);margin-bottom:14px"></div>
     <div class="modal-actions">
       <button class="btn" onclick="this.closest('.modal-bg').remove()">Cancel</button>
       <button class="btn btn-primary" onclick="runXlsxImport()">Import Products</button>
