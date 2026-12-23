@@ -1617,7 +1617,7 @@ function openSettings(){
     <div class="field" style="margin-bottom:12px">
       <label>Usage log</label>
       <label style="display:flex;gap:8px;align-items:center;font-size:14px;text-transform:none;letter-spacing:0;color:var(--text)"><input type="checkbox" id="setTrack" style="width:auto" ${trackingOff()?'':'checked'}> Log the time and cost of each AI run</label>
-      <div class="help">Sends the seconds, tokens and cost to PostHog. Never products, photos or prices.</div>
+      <div class="help">Sends the seconds, tokens and cost to PostHog. Never products, photos or prices.${runNote ? `<br>Last ${escapeHtml(runNote)}` : ''}</div>
     </div>
     <div style="border-top:1px solid var(--border);padding-top:14px;margin-top:14px">
       <label style="display:block;margin-bottom:8px">🏷 Barcodes</label>
@@ -2398,7 +2398,7 @@ async function runPageImport(btn){
     if (siPage === pg) showSiPage();
   } catch(e){
     const el = document.getElementById('siResult');
-    if (el && siPage === pg) el.innerHTML = `<div style="color:#f87171;padding:10px">Extraction failed: ${escapeHtml(e.message)}</div>`;
+    if (el && siPage === pg) el.innerHTML = `<div style="color:#f87171;padding:10px">Extraction failed: ${escapeHtml(e.message)}</div><div id="siRun" style="font-size:14px;padding:0 10px"></div>`;
   } finally {
     endRun(run);
     btn.disabled = false;
@@ -2445,6 +2445,7 @@ function showSiPage(keepTicks){
   const off = keepTicks ? [...el.querySelectorAll('input[type=checkbox]')].filter(c => !c.checked && !c.disabled).map(c => c.id) : [];
   const txt = v => escapeHtml(Array.isArray(v) ? v.join(', ') : String(v ?? ''));
   el.innerHTML = `
+    <div id="siRun" style="font-size:14px;margin-bottom:12px">${escapeHtml(runNote)}</div>
     <div class="si-head">${pg.ext ? 'Check it, then apply' : 'Check the crops, then apply'}</div>
     ${pg.ext ? `<div style="font-size:13px;margin-bottom:10px">${pg.isNew ? 'This will be added as a new product.' : 'This will fill the product you have open.'}</div>` : ''}
     ${(pg.warn||[]).map(w => `<div class="si-warn" style="font-size:13px;margin-bottom:10px">${escapeHtml(w)}</div>`).join('')}
@@ -3121,7 +3122,12 @@ const trackingOff = () => { try { return localStorage.getItem('fkIntake_tracking
 function setTrackingOff(off){ try { off ? localStorage.setItem('fkIntake_trackingOff','1') : localStorage.removeItem('fkIntake_trackingOff'); } catch(e){} }
 { const q = new URLSearchParams(location.search).get('notrack'); if (q === 'on' || q === 'off') setTrackingOff(q === 'on'); }
 
-let aiRun = null;
+let aiRun = null, runNote = ''; // runNote: time, cost and whether the last run was logged
+function showRunNote(info, logged){
+  runNote = `AI run: ${info} · ${logged}`;
+  const el = document.getElementById('siRun');
+  if (el) el.textContent = runNote;
+}
 function startRun(source){
   if (aiRun) return null; // already inside a run
   return aiRun = {source, t0: performance.now(), calls:0, failed:0, input:0, output:0};
@@ -3129,20 +3135,25 @@ function startRun(source){
 function endRun(run){
   if (!run) return;
   if (aiRun === run) aiRun = null;
-  if (!run.calls || trackingOff()) return;
-  const price = AI_PRICES[AI_MODEL], sec = t => Math.round(t/100)/10;
+  if (!run.calls) return;
+  const price = AI_PRICES[AI_MODEL], seconds = Math.round((performance.now() - run.t0)/100)/10;
+  const cost = run.input && price ? Number(((run.input*price.input + run.output*price.output)/1e6).toFixed(6)) : null;
+  const info = `${seconds} seconds · ${cost === null ? 'nothing billed' : '$' + cost.toFixed(3)}${run.failed ? ` · ${run.failed} of ${run.calls} AI calls failed` : ''}`;
+  if (trackingOff()) { showRunNote(info, 'not logged, switched off in Settings'); return; }
+  showRunNote(info, 'logging...');
   fetch('https://eu.i.posthog.com/i/v0/e/', {
     method:'POST', keepalive:true, headers:{'Content-Type':'application/json'},
     body: JSON.stringify({api_key:TRACK_TOKEN, event:'run_completed', distinct_id:TRACK_VISIT, properties:{
       $process_person_profile:false,
       app:'fk-intake',
       opened_in: location.protocol === 'file:' ? 'local file' : location.hostname === 'fashionkiller-intake.vercel.app' ? 'live site' : 'preview',
-      source: run.source, model: AI_MODEL, seconds: sec(performance.now() - run.t0),
+      source: run.source, model: AI_MODEL, seconds,
       ai_calls: run.calls, failed_count: run.failed, input_tokens: run.input, output_tokens: run.output,
       // Left out when nothing was billed, so failed runs don't pull the average down
-      ...(run.input && price ? {cost_usd: Number(((run.input*price.input + run.output*price.output)/1e6).toFixed(6))} : {})
+      ...(cost === null ? {} : {cost_usd: cost})
     }})
-  }).catch(() => {}); // offline or ad blocker: the app carries on
+  }).then(r => showRunNote(info, r.ok ? 'logged to PostHog' : `PostHog refused it (${r.status})`))
+    .catch(() => showRunNote(info, 'could not reach PostHog')); // offline or blocked: the app carries on
 }
 
 async function callClaude(messages, maxTokens=4096){
