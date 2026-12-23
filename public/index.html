@@ -117,6 +117,26 @@
   .extracted-img-row a:hover{border-color:var(--pink)}
   .spinner{display:inline-block;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--pink);border-radius:50%;animation:spin .8s linear infinite}
   @keyframes spin{to{transform:rotate(360deg)}}
+  /* Smart Import: full-page review */
+  .si-head{font-family:'Bebas Neue';font-size:18px;color:var(--pink);border-top:1px solid var(--border);padding-top:12px;margin-bottom:10px}
+  .si-crops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+  .si-crop{background:var(--panel-2);border:1px solid var(--border);border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:8px;font-size:13px}
+  .si-crop-title{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);text-transform:none;letter-spacing:0;cursor:pointer}
+  .si-crop-title input,.extracted-row input[type=checkbox]{width:auto}
+  .si-crop-img{height:150px;background:var(--bg);border-radius:4px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .si-crop-img img{max-width:100%;max-height:100%}
+  .si-crop-info{flex:1;max-height:130px;overflow-y:auto;color:var(--muted);line-height:1.5}
+  .si-crop-info b{color:var(--text);font-weight:600}
+  .si-crop .btn{font-size:13px}
+  .si-warn{color:var(--warn)}
+  .si-adjust{padding:0;overflow:hidden;display:flex;flex-direction:column;height:calc(100vh - 40px)}
+  .si-adjust-bar{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--border);font-size:14px}
+  .si-adjust-bar span:first-child{flex:1}
+  .si-adjust-scroll{overflow-y:auto;flex:1}
+  .si-adjust-page{position:relative;cursor:crosshair;user-select:none;touch-action:none}
+  .si-adjust-page img{display:block;width:100%}
+  .si-adjust-box{position:absolute;border:2px solid var(--pink);background:rgba(255,0,110,.15);pointer-events:none;display:none}
+  @media(max-width:700px){.si-crops{grid-template-columns:1fr}}
   /* Table view */
   #tableView{padding:0;overflow:hidden;height:100%;display:flex;flex-direction:column}
   table.master{width:max-content;min-width:100%;border-collapse:collapse;font-size:12px}
@@ -1380,6 +1400,7 @@ async function duplicateProduct(){
     galleryImageIds: newGallery,
     imageIds: newLegacyImgs,
     sizingChartId: newSizingChartId,
+    pageImportIds: [],
     // Also deep-copy the stockBySize and specs objects (arrays/objects shared by reference otherwise)
     stockBySize: {...(p.stockBySize||{})},
     specs: {...(p.specs||{})},
@@ -2219,11 +2240,10 @@ function updField(id, field, val){
 }
 
 // ============ SMART IMPORT (Claude API) ============
-let smartImportImage = null;
 
 function openSmartImport(){
   if (!active()) return;
-  smartImportImage = null;
+  siPage = null;
   const m = document.createElement('div');
   m.className = 'modal-bg';
   m.innerHTML = `<div class="modal modal-lg">
@@ -2246,7 +2266,7 @@ function openSmartImport(){
     <div id="siImage" class="tab-pane">
       <div class="dropzone" id="siDrop" onclick="document.getElementById('siImgIn').click()" style="padding:30px">
         <div>Paste screenshot (Cmd/Ctrl+V), drag image, or click to pick</div>
-        <div class="dropzone-hint" style="margin-top:6px">Take a screenshot of the supplier product page</div>
+        <div class="dropzone-hint" style="margin-top:6px">A full-page screenshot fills all three slots: photo, sizing chart and product details</div>
       </div>
       <input type="file" id="siImgIn" accept="image/*" style="display:none">
       <div id="siImgPreview" style="margin-top:10px"></div>
@@ -2256,7 +2276,7 @@ function openSmartImport(){
       </div>
     </div>
     <div id="siResult" style="margin-top:14px"></div>
-    <div class="api-cost-note">💡 Each extraction uses up to ~2¢ (US) in API tokens. 70 products ≈ $1.40 at most.</div>
+    <div class="api-cost-note">💡 A full-page screenshot uses roughly 3–4¢ (US) in API tokens, pasted text about 1¢.</div>
     <div class="modal-actions">
       <button class="btn" onclick="this.closest('.modal-bg').remove()">Cancel</button>
       <button class="btn btn-primary" id="siExtractBtn" onclick="runSmartImport()">Extract with AI</button>
@@ -2277,9 +2297,15 @@ function siTab(t){
 }
 async function handleSiImage(file){
   if (!file || !file.type.startsWith('image/')) return;
-  const dataUrl = await compressImage(file, 2576, 0.85);
-  smartImportImage = dataUrl;
-  document.getElementById('siImgPreview').innerHTML = `<div class="image-tile" style="width:200px;height:200px;background-image:url(${dataUrl})"></div>`;
+  const url = await blobToDataUrl(file);
+  const img = new Image();
+  await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; }).catch(() => {});
+  if (!img.naturalWidth){ showToast('That image could not be opened'); return; }
+  // Keep the original at full size: crops are cut from it
+  siPage = {img, url, w: img.naturalWidth, h: img.naturalHeight};
+  if (!document.getElementById('siImgPreview')) return;
+  document.getElementById('siResult').innerHTML = '';
+  document.getElementById('siImgPreview').innerHTML = `<div class="image-tile" style="width:200px;height:200px;background-image:url(${url})"></div>`;
 }
 
 async function runSmartImport(){
@@ -2304,15 +2330,8 @@ async function runSmartImport(){
 If a field cannot be determined, use null or empty array. Be especially careful to extract ALL image URLs found.`;
 
   if (isImage) {
-    if (!smartImportImage){ alert('Please paste or upload a screenshot first'); return; }
-    const b64 = smartImportImage.split(',')[1];
-    messages = [{
-      role:'user',
-      content:[
-        {type:'image', source:{type:'base64', media_type:'image/jpeg', data:b64}},
-        {type:'text', text:`Extract product data from this fashion e-commerce screenshot.\n\n${schema}`}
-      ]
-    }];
+    if (!siPage){ alert('Please paste or upload a screenshot first'); return; }
+    return runPageImport(btn);
   } else {
     const text = document.getElementById('siPaste').value.trim();
     if (!text){ alert('Please paste page text first'); return; }
@@ -2365,7 +2384,6 @@ function showSiResult(ex){
           </div>
         </div>
       ` : ''}
-      ${smartImportImage ? `<div style="margin-top:10px"><label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer"><input type="checkbox" id="si-screenshot" checked> Use the pasted screenshot as a product image</label></div>` : ''}
       <div class="modal-actions" style="margin-top:14px">
         <button class="btn btn-primary" onclick="applySmartImport(${JSON.stringify(ex).replace(/"/g,'&quot;')}, '${escapeAttr(supplierUrl)}')">Apply Selected to Product</button>
       </div>
@@ -2391,16 +2409,261 @@ async function applySmartImport(ex, supplierUrl){
     p.costPrice = ex.price;
   }
   if (supplierUrl) p.supplierUrl = supplierUrl;
-  if (document.getElementById('si-screenshot')?.checked && smartImportImage){
-    const imgId = uid();
-    await saveImage(imgId, smartImportImage);
-    p.imageIds.push(imgId);
-  }
   await saveProduct(p);
   document.querySelector('.modal-bg')?.remove();
   renderEditor();
   renderList();
   showToast('✓ Imported! Review and adjust as needed.');
+}
+
+// ============ SMART IMPORT: FULL-PAGE SCREENSHOT ============
+// One screenshot fills all three slots. The AI finds each region on slices of the page,
+// the app crops them from the full-size original, then the normal slot prompts read the crops.
+let siPage = null;
+
+const PAGE_PROMPT = `These images are consecutive, overlapping slices of ONE supplier product page, top to bottom. Each slice is labelled with its number and pixel size.
+Return ONLY valid JSON, no markdown. Schema:
+{
+  "name": "full product name as shown",
+  "shortDescription": "catchy 1-line description (~10 words)",
+  "keywords": "comma-separated SEO keywords for South African market",
+  "tags": "comma-separated tags",
+  "category": "best-fit category like 'Dresses' or 'Tops > Blouses'",
+  "price": number or null (the main product's current price, not the crossed-out price, not a related item's price),
+  "currency": "ZAR" or "USD" etc,
+  "colours": ["Black","Red"],
+  "supplier_url": url if visible, else null,
+  "photos": [{"slice": 1, "box": [x1, y1, x2, y2]}],
+  "sizing_chart": [{"slice": 3, "box": [x1, y1, x2, y2]}],
+  "specs": [{"slice": 2, "box": [x1, y1, x2, y2]}]
+}
+Boxes are pixel coordinates inside that slice, origin top-left. Make them tight around the region.
+- photos: the large main photo of this product first, then any other large, complete photos of the SAME product. Exclude small thumbnails, colour swatches, cut-off photos, and related, recommended or "more to love" items.
+- sizing_chart: the table of measurements per size, including its header row. Exclude "how to measure" drawings.
+- specs: the whole specifications / product details table, all rows and columns.
+- Slices overlap, so report a region ONCE, from the slice that shows it completely. Only if no slice shows all of it, give one entry per slice that shows a part.
+- If a region is not on the page, return an empty array. Use null for unknown fields. Never guess measurements or boxes.`;
+
+const SI_REGIONS = [
+  {k:'photo', slot:1, label:'Product image'},
+  {k:'chart', slot:2, label:'Sizing chart'},
+  {k:'specs', slot:3, label:'Product details'},
+];
+
+// Largest scale at which the API will not resize the slice itself. If it did, its coordinates would be off.
+function siFitScale(w, h){
+  let s = Math.min(1, 1568 / Math.max(w, h));
+  while (Math.ceil(w*s/28) * Math.ceil(h*s/28) > 1568) s *= 0.99;
+  return s;
+}
+
+function siSlices(pg){
+  const overlap = 500, max = 8;
+  let height = 1600;
+  if ((pg.h - overlap) / (height - overlap) > max) height = Math.ceil((pg.h - overlap) / max) + overlap;
+  const out = [];
+  for (let y = 0; ; y += height - overlap){
+    const h = Math.min(height, pg.h - y), s = siFitScale(pg.w, h);
+    const c = document.createElement('canvas');
+    c.width = Math.floor(pg.w*s); c.height = Math.floor(h*s);
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(pg.img, 0, y, pg.w, h, 0, 0, c.width, c.height);
+    out.push({y, sx: pg.w/c.width, sy: h/c.height, w: c.width, h: c.height, url: c.toDataURL('image/jpeg', 0.9)});
+    if (y + h >= pg.h) return out;
+  }
+}
+
+// Slice coordinates → page coordinates, padded and clamped. Null if unusable.
+function siToPage(pg, slices, r, pad){
+  const s = slices[(r?.slice|0) - 1], b = (r?.box||[]).map(Number);
+  if (!s || b.length !== 4 || b.some(n => !isFinite(n))) return null;
+  const x1 = Math.max(0, Math.round(Math.min(b[0],b[2])*s.sx) - pad), x2 = Math.min(pg.w, Math.round(Math.max(b[0],b[2])*s.sx) + pad);
+  const y1 = Math.max(0, Math.round(s.y + Math.min(b[1],b[3])*s.sy) - pad), y2 = Math.min(pg.h, Math.round(s.y + Math.max(b[1],b[3])*s.sy) + pad);
+  return (x2-x1 < 40 || y2-y1 < 40) ? null : [x1,y1,x2,y2];
+}
+function siUnion(boxes){
+  boxes = boxes.filter(Boolean);
+  if (!boxes.length) return null;
+  return [Math.min(...boxes.map(b=>b[0])), Math.min(...boxes.map(b=>b[1])), Math.max(...boxes.map(b=>b[2])), Math.max(...boxes.map(b=>b[3]))];
+}
+function siCrop(pg, box){
+  const [x1,y1,x2,y2] = box, w = x2-x1, h = y2-y1, s = Math.min(1, 1568/Math.max(w,h));
+  const c = document.createElement('canvas');
+  c.width = Math.round(w*s); c.height = Math.round(h*s);
+  c.getContext('2d').drawImage(pg.img, x1, y1, w, h, 0, 0, c.width, c.height);
+  return {box, url: c.toDataURL('image/jpeg', 0.92)};
+}
+const siImg = url => ({type:'image', source:{type:'base64', media_type:'image/jpeg', data:url.split(',')[1]}});
+
+// Read the sizing chart or specs from its crop, using the same prompt as the slot
+async function siReadCrop(crop, slot){
+  try { crop.result = await callClaude([{role:'user', content:[siImg(crop.url), {type:'text', text:SLOT_PROMPTS[slot]}]}]); }
+  catch(e){ crop.error = e.message; }
+}
+
+async function runPageImport(btn){
+  const pg = siPage;
+  const say = t => { btn.innerHTML = `<span class="spinner"></span> ${t}`; };
+  btn.disabled = true;
+  document.getElementById('siResult').innerHTML = '';
+  try {
+    say('Finding photo, chart and specs...');
+    const slices = siSlices(pg), content = [];
+    slices.forEach((s,i) => content.push({type:'text', text:`Slice ${i+1} of ${slices.length} (${s.w}x${s.h} px):`}, siImg(s.url)));
+    content.push({type:'text', text:PAGE_PROMPT});
+    const ex = await callClaude([{role:'user', content}]);
+    const photos = (ex.photos||[]).map(r => siToPage(pg, slices, r, 0)).filter(Boolean);
+    const chart = siUnion((ex.sizing_chart||[]).map(r => siToPage(pg, slices, r, 10)));
+    const specs = siUnion((ex.specs||[]).map(r => siToPage(pg, slices, r, 10)));
+    pg.ex = ex;
+    pg.extra = photos.slice(1).map(b => siCrop(pg, b));
+    pg.crops = {photo: photos[0] && siCrop(pg, photos[0]), chart: chart && siCrop(pg, chart), specs: specs && siCrop(pg, specs)};
+    say('Reading chart and specs...');
+    await Promise.all([pg.crops.chart && siReadCrop(pg.crops.chart, 2), pg.crops.specs && siReadCrop(pg.crops.specs, 3)]);
+    if (siPage === pg) showSiPage();
+  } catch(e){
+    const el = document.getElementById('siResult');
+    if (el && siPage === pg) el.innerHTML = `<div style="color:#f87171;padding:10px">Extraction failed: ${escapeHtml(e.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Extract with AI';
+  }
+}
+
+function siCropSummary(k, c){
+  if (!c) return '<span class="si-warn">Not found on this screenshot</span>';
+  if (c.error) return `<span class="si-warn">Cropped, but could not be read: ${escapeHtml(c.error.slice(0,120))}</span>`;
+  if (k === 'photo') return `${c.box[2]-c.box[0]} × ${c.box[3]-c.box[1]} px`;
+  if (k === 'chart'){
+    const rows = c.result?.rows || [];
+    return rows.length ? rows.map(r => `<b>${escapeHtml(r.size)}</b> ${Object.entries(r.measurements||{}).map(([m,v]) => escapeHtml(`${m} ${v}`)).join(', ')}`).join('<br>') : '<span class="si-warn">No sizes read</span>';
+  }
+  const vals = Object.entries(c.result||{}).filter(([,v]) => v);
+  return vals.length ? vals.map(([m,v]) => `<b>${escapeHtml(m.replace(/_/g,' '))}</b> ${escapeHtml(v)}`).join('<br>') : '<span class="si-warn">No details read</span>';
+}
+
+function siPageFields(ex){
+  return [['name','Name'],['shortDescription','Short Desc'],['category','Category'],['tags','Tags'],['keywords','Keywords'],['colours','Colours'],['costPrice','Price']]
+    .map(([k,label]) => ({k, label, val: k==='costPrice' ? ex.price : ex[k]}))
+    .filter(f => Array.isArray(f.val) ? f.val.length : (f.val != null && f.val !== ''));
+}
+
+function showSiPage(){
+  const el = document.getElementById('siResult'), p = active(), pg = siPage;
+  if (!el || !p || !pg?.crops) return;
+  const txt = v => escapeHtml(Array.isArray(v) ? v.join(', ') : String(v ?? ''));
+  el.innerHTML = `
+    <div class="si-head">Check the crops, then apply</div>
+    <div class="si-crops">${SI_REGIONS.map(r => {
+      const c = pg.crops[r.k];
+      return `<div class="si-crop">
+        <label class="si-crop-title"><input type="checkbox" id="si-crop-${r.k}" ${c ? 'checked' : 'disabled'}> ${r.slot}. ${r.label}</label>
+        <div class="si-crop-img">${c ? `<img src="${c.url}" alt="${r.label}">` : ''}</div>
+        <div class="si-crop-info">${siCropSummary(r.k, c)}</div>
+        <button class="btn" onclick="siAdjust('${r.k}')">${c ? 'Adjust crop' : 'Mark it myself'}</button>
+      </div>`; }).join('')}</div>
+    ${pg.extra.length ? `<label class="si-crop-title"><input type="checkbox" id="si-extra" checked> Add ${pg.extra.length} more photo${pg.extra.length>1?'s':''} to the gallery</label>
+      <div class="extracted-img-row">${pg.extra.map(c => `<img src="${c.url}" alt="" style="height:80px;border-radius:4px">`).join('')}</div>` : ''}
+    <div style="margin-top:12px">${siPageFields(pg.ex).map(f => `
+      <div class="extracted-row">
+        <input type="checkbox" id="si-${f.k}" checked>
+        <div class="field-label">${f.label}</div>
+        <div class="old-val">${txt(p[f.k]) || '(empty)'}</div>
+        <div class="new-val">${txt(f.val)}${f.k==='costPrice' && pg.ex.currency ? ' '+txt(pg.ex.currency) : ''}</div>
+      </div>`).join('')}</div>
+    <div class="modal-actions"><button class="btn btn-primary" id="siApplyBtn" onclick="applySiPage()">Apply to product</button></div>`;
+}
+
+async function applySiPage(){
+  const p = active(), pg = siPage;
+  if (!p || !pg?.crops) return;
+  const on = id => !!document.getElementById(id)?.checked;
+  const fields = siPageFields(pg.ex).filter(f => on('si-'+f.k));
+  const regions = SI_REGIONS.filter(r => pg.crops[r.k] && on('si-crop-'+r.k));
+  const extra = on('si-extra') ? pg.extra : [];
+  const url = (document.getElementById('siUrl2')?.value || pg.ex.supplier_url || '').trim();
+  document.getElementById('siApplyBtn').disabled = true;
+
+  for (const f of fields) p[f.k] = f.val;
+  if (fields.some(f => f.k === 'costPrice') && pg.ex.currency) p.currency = pg.ex.currency;
+  if (url) p.supplierUrl = url;
+
+  // A repeat import replaces the crops of the last one, but never images added by hand
+  const place = async (key, crops) => {
+    const old = new Set(p.pageImportIds||[]), ids = [];
+    for (const id of (p[key]||[]).filter(x => old.has(x))) await deleteImage(id);
+    for (const c of crops){ const id = uid(); await saveImage(id, c.url); ids.push(id); }
+    p[key] = [...ids, ...(p[key]||[]).filter(x => !old.has(x))];
+    return ids;
+  };
+  const added = [];
+  for (const r of regions){
+    const c = pg.crops[r.k];
+    const ids = await place('slot'+r.slot+'ImageIds', [c]);
+    added.push(...ids);
+    if (r.slot === 2) p.sizingChartId = ids[0];
+    if (c.result) await applySlotResult(r.slot, c.result);
+    p['slot'+r.slot+'Status'] = (r.k === 'photo' || c.result) ? 'extracted' : 'uploaded';
+    if (r.k === 'photo') p.slot1FromPage = true;
+  }
+  if (extra.length) added.push(...await place('galleryImageIds', extra));
+  const live = new Set([1,2,3].flatMap(n => p['slot'+n+'ImageIds']||[]).concat(p.galleryImageIds||[]));
+  p.pageImportIds = [...new Set([...(p.pageImportIds||[]), ...added])].filter(id => live.has(id));
+  p.manualOverrideOpen = true;
+  await saveProduct(p);
+  document.getElementById('siDrop')?.closest('.modal-bg').remove();
+  siPage = null;
+  renderEditor();
+  renderList();
+  showToast('✓ Imported! Review and adjust as needed.');
+}
+
+// Draw a region by hand on the full screenshot
+function siAdjust(k){
+  const pg = siPage, region = SI_REGIONS.find(r => r.k === k);
+  let box = pg.crops[k]?.box || null;
+  const m = document.createElement('div');
+  m.className = 'modal-bg';
+  m.innerHTML = `<div class="modal modal-lg si-adjust">
+    <div class="si-adjust-bar"><span>Drag a box around the <b>${region.label.toLowerCase()}</b></span>
+      <button class="btn" data-a="cancel">Cancel</button><button class="btn btn-primary" data-a="ok">Use this crop</button></div>
+    <div class="si-adjust-scroll"><div class="si-adjust-page"><img src="${pg.url}" draggable="false" alt="Supplier page"><div class="si-adjust-box"></div></div></div>
+  </div>`;
+  document.body.appendChild(m);
+  const page = m.querySelector('.si-adjust-page'), sel = m.querySelector('.si-adjust-box'), ok = m.querySelector('[data-a=ok]');
+  const scale = () => page.clientWidth / pg.w;
+  const draw = () => {
+    ok.disabled = !box || box[2]-box[0] < 20 || box[3]-box[1] < 20;
+    sel.style.display = box ? 'block' : 'none';
+    if (box){ const s = scale(); Object.assign(sel.style, {left:box[0]*s+'px', top:box[1]*s+'px', width:(box[2]-box[0])*s+'px', height:(box[3]-box[1])*s+'px'}); }
+  };
+  const at = e => {
+    const r = page.getBoundingClientRect(), s = scale();
+    return [Math.max(0, Math.min(pg.w, Math.round((e.clientX-r.left)/s))), Math.max(0, Math.min(pg.h, Math.round((e.clientY-r.top)/s)))];
+  };
+  let from = null;
+  page.onpointerdown = e => { e.preventDefault(); from = at(e); page.setPointerCapture(e.pointerId); };
+  page.onpointermove = e => { if (!from) return; const t = at(e); box = [Math.min(from[0],t[0]), Math.min(from[1],t[1]), Math.max(from[0],t[0]), Math.max(from[1],t[1])]; draw(); };
+  page.onpointerup = page.onpointercancel = () => { from = null; };
+  const ready = () => { draw(); if (box) m.querySelector('.si-adjust-scroll').scrollTop = Math.max(0, box[1]*scale() - 60); };
+  const img = page.querySelector('img');
+  if (img.complete) ready(); else img.onload = ready;
+  m.querySelector('[data-a=cancel]').onclick = () => m.remove();
+  ok.onclick = async () => {
+    const crop = siCrop(pg, box);
+    if (region.slot > 1){
+      ok.disabled = true; ok.innerHTML = '<span class="spinner"></span> Reading...';
+      await siReadCrop(crop, region.slot);
+    }
+    m.remove();
+    if (siPage !== pg) return;
+    pg.crops[k] = crop;
+    // Keep the user's ticks when the review is redrawn
+    const off = [...document.querySelectorAll('#siResult input[type=checkbox]')].filter(c => !c.checked && !c.disabled).map(c => c.id);
+    showSiPage();
+    off.forEach(id => { if (id !== 'si-crop-'+k) { const c = document.getElementById(id); if (c) c.checked = false; } });
+  };
 }
 
 // ============ EXPORT MENU ============
@@ -2729,6 +2992,7 @@ async function addSlotImages(n, files){
       p[key].push(imgId);
     } catch(e){ console.warn('slot image fail', e); }
   }
+  if (n === 1) p.slot1FromPage = false;
   // Mark slot as uploaded (not extracted)
   if (p['slot'+n+'Status'] !== 'extracted') p['slot'+n+'Status'] = 'uploaded';
   await saveProduct(p);
@@ -2741,7 +3005,7 @@ async function removeSlotImage(n, id){
   const key = 'slot'+n+'ImageIds';
   p[key] = (p[key]||[]).filter(x=>x!==id);
   await deleteImage(id);
-  if (p[key].length === 0) p['slot'+n+'Status'] = 'empty';
+  if (p[key].length === 0) { p['slot'+n+'Status'] = 'empty'; if (n === 1) p.slot1FromPage = false; }
   await saveProduct(p);
   renderEditor();
   renderList();
@@ -2753,6 +3017,7 @@ async function clearSlot(n){
   const key = 'slot'+n+'ImageIds';
   for (const id of (p[key]||[])) await deleteImage(id);
   p[key] = [];
+  if (n === 1) p.slot1FromPage = false;
   p['slot'+n+'Status'] = 'empty';
   await saveProduct(p);
   renderEditor();
@@ -2954,7 +3219,8 @@ async function applySlotResult(n, result){
 
 async function runPipeline(){
   const p = active(); if (!p) return;
-  const slots = [1,2,3].filter(n => (p['slot'+n+'ImageIds']||[]).length);
+  // After a Smart Import, slot 1 holds only the photo; its name and price came from the page
+  const slots = [1,2,3].filter(n => (p['slot'+n+'ImageIds']||[]).length && !(n === 1 && p.slot1FromPage));
   if (!slots.length) return;
   showToast(`Extracting ${slots.length} slot${slots.length>1?'s':''} in parallel...`);
   await Promise.all(slots.map(n => extractSlot(n)));
