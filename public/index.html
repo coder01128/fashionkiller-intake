@@ -117,6 +117,28 @@
   .extracted-img-row a:hover{border-color:var(--pink)}
   .spinner{display:inline-block;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--pink);border-radius:50%;animation:spin .8s linear infinite}
   @keyframes spin{to{transform:rotate(360deg)}}
+  /* Variants and code register */
+  .var-help{font-size:13px;color:#ccc;margin-top:8px;line-height:1.5}
+  .var-section label{font-size:13px}
+  .var-section .chip,.var-section .chip-input{font-size:13px;font-family:inherit;color:var(--text)}
+  .var-section .chip:hover{border-color:var(--pink)}
+  .var-section .chip.active{background:var(--pink-dim);border-color:var(--pink-dim);color:#fff}
+  .var-grid,.var-list{border-collapse:collapse;font-size:13px}
+  .var-grid th{padding:6px 10px;text-align:left;font-weight:600;white-space:nowrap}
+  .var-grid thead th{text-align:center}.var-grid thead th:first-child{text-align:left}
+  .var-grid td{padding:4px}
+  .var-grid input{width:68px;text-align:center;font-size:15px;font-weight:600;padding:8px 4px}
+  .var-list{width:100%;margin-top:14px}
+  .var-list th{text-align:left;padding:8px;border-bottom:1px solid var(--border);color:#ccc;font-weight:600;position:sticky;top:0;background:var(--panel)}
+  .var-list td{padding:6px 8px;border-bottom:1px solid var(--border)}
+  .var-list .mono,.mono{font-family:ui-monospace,Consolas,monospace;white-space:nowrap}
+  .var-list input{width:150px;font-size:13px;padding:5px 8px}
+  .var-list svg{display:block;background:#fff;border-radius:3px}
+  .link-btn{background:none;border:0;padding:0;color:#ff5c9f;font:inherit;text-decoration:underline;cursor:pointer}
+  .link-btn:hover{color:#fff}
+  .reg-box{border:1px solid var(--border);border-radius:6px;padding:12px;margin-bottom:12px;font-size:13px;line-height:1.6}
+  .reg-box.bad{border-color:var(--warn)}.reg-box.good{border-color:var(--good)}
+  .reg-box ul{margin:6px 0 10px 18px}
   /* Smart Import: full-page review */
   .si-head{font-family:'Bebas Neue';font-size:18px;color:var(--pink);border-top:1px solid var(--border);padding-top:12px;margin-bottom:10px}
   .si-crops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
@@ -319,6 +341,7 @@
     <button class="btn" id="viewToggle" onclick="toggleView()">📋 Table View</button>
     <button class="btn" onclick="exportBackup()" title="Save full backup NOW" style="background:var(--good);border-color:var(--good);color:#000;font-weight:600">💾 Backup</button>
     <button class="btn" onclick="doLogout()" title="Sign out" style="font-size:11px">Sign Out</button>
+    <button class="btn" onclick="openRegister()" title="Every SKU and barcode issued, with a duplicate check">🏷 Codes</button>
     <button class="btn" onclick="openSettings()">⚙ Settings</button>
     <div style="position:relative">
       <button class="btn btn-primary" onclick="toggleExportMenu(event)">⬇ Export ▾</button>
@@ -504,7 +527,7 @@ function productToRow(p){
     weight_grams: parseInt(p.weightGrams)||null,
     supplier_name: p.supplierName||'', supplier_url: p.supplierUrl||'',
     barcode: p.barcode||'',
-    barcodes_by_size: p.barcodesBySize||{},
+    barcodes_by_size: {...(p.barcodesBySize||{}), _variants: p.variants||[], _offered: p.offered||null, _colourCodes: p.colourCodes||{}},
     specs: p.specs||{}, sizing_chart_data: p.sizingChartData||[],
     care_instructions: p.careInstructions||'', model_info: p.modelInfo||'',
     slot1_status: p.slot1Status||'empty', slot2_status: p.slot2Status||'empty', slot3_status: p.slot3Status||'empty',
@@ -518,7 +541,9 @@ function productToRow(p){
 }
 
 function rowToProduct(row){
+  const {_variants, _offered, _colourCodes, ...oldBarcodes} = row.barcodes_by_size||{};
   return {
+    ...(_variants ? {variants:_variants} : {}), ...(_offered ? {offered:_offered} : {}), colourCodes: _colourCodes||{},
     id: row.id, name: row.name||'', code: row.code||'', keywords: row.keywords||'',
     description: row.description||'', shortDescription: row.short_description||'',
     category: row.category||'', tags: row.tags||'',
@@ -534,7 +559,7 @@ function rowToProduct(row){
     weightGrams: row.weight_grams!=null?String(row.weight_grams):'',
     supplierName: row.supplier_name||'', supplierUrl: row.supplier_url||'',
     barcode: row.barcode||'',
-    barcodesBySize: row.barcodes_by_size||{},
+    barcodesBySize: oldBarcodes,
     specs: row.specs||{}, sizingChartData: row.sizing_chart_data||[],
     careInstructions: row.care_instructions||'', modelInfo: row.model_info||'',
     slot1Status: row.slot1_status||'empty', slot2Status: row.slot2_status||'empty', slot3Status: row.slot3_status||'empty',
@@ -603,16 +628,16 @@ async function syncFromCloud(){
     // Merge: cloud products not in local get added locally
     // Dedup by BOTH id AND code (SKU) to prevent duplicates
     const localIds = new Set(state.products.map(p=>p.id));
-    const localCodes = new Set(state.products.map(p=>p.code).filter(Boolean));
+    const localCodes = new Set(state.products.filter(p=>p.code).map(copyKey));
     let added = 0;
     for (const row of cloudRows) {
       // Skip if we already have this product by ID or by SKU
       if (localIds.has(row.id)) continue;
-      if (row.code && localCodes.has(row.code)) continue;
+      if (row.code && localCodes.has(copyKey(row))) continue;
       const p = rowToProduct(row);
       state.products.push(p);
       localIds.add(p.id);
-      if (p.code) localCodes.add(p.code);
+      if (p.code) localCodes.add(copyKey(p));
       await STORE.set('fk:p:'+p.id, JSON.stringify(p)).catch(()=>{});
       // Download images from cloud to local
       const allImgIds = [...new Set([
@@ -626,6 +651,7 @@ async function syncFromCloud(){
       added++;
     }
     if (added) {
+      await adoptProducts();
       await saveMeta();
       renderAll();
       showToast(`Synced ${added} product${added>1?'s':''} from cloud`);
@@ -789,7 +815,7 @@ async function loadAll(){
       const parsed = JSON.parse(meta.value);
       state.settings = {...state.settings, ...(parsed.settings||{})};
       if (parsed.sidebarWidth) state.sidebarWidth = parsed.sidebarWidth;
-      const ids = parsed.productIds || [];
+      const ids = parsed.productIds || [], loaded = [];
       const seenIds = new Set();
       const seenCodes = new Set();
       for (const id of ids) {
@@ -798,29 +824,34 @@ async function loadAll(){
           const p = await STORE.get('fk:p:'+id);
           if (p) {
             const product = JSON.parse(p.value);
-            // Skip duplicates by code
-            if (product.code && seenCodes.has(product.code)) continue;
+            // Skip copies of the same product. A shared SKU alone is not a copy: the register reports those.
+            if (product.code && seenCodes.has(copyKey(product))) continue;
             seenIds.add(product.id);
-            if (product.code) seenCodes.add(product.code);
-            state.products.push(product);
+            if (product.code) seenCodes.add(copyKey(product));
+            loaded.push(product);
           }
         } catch(e){}
       }
+      // Runs again after sign-in: replace the list, never add to it
+      state.products = loaded;
     }
   } catch(e){ console.warn('Load:', e); }
   if (state.products.length && !state.activeId) state.activeId = state.products[0].id;
   // Purge any existing duplicates (same code/SKU)
   await purgeDuplicates();
+  await adoptProducts();
   applySidebarWidth();
   initSidebarDrag();
   renderAll();
 }
 
+const copyKey = p => `${p.code}|${(p.name||'').trim().toLowerCase()}`;
+
 async function purgeDuplicates(){
   const seen = new Map(); // code -> first product
   const toRemove = [];
   for (const p of state.products) {
-    const key = p.code || p.id; // use code if available, else id
+    const key = p.code ? copyKey(p) : p.id;
     if (seen.has(key)) {
       // Keep the one with more data (more filled fields)
       const existing = seen.get(key);
@@ -968,8 +999,11 @@ function newProduct(overrides={}){
     weightGrams: '',
     supplierUrl: '',
     supplierName: '',
-    barcode: overrides.barcode || generateEAN13(),  // EAN-13 auto-generated
-    barcodesBySize: overrides.barcodesBySize || {}, // per-size barcodes
+    variants: [],             // [{colour, size, qty, sku, barcode}]
+    offered: {colours:[], sizes:[]}, // what the supplier sells; colours/sizes above are what was ordered
+    colourCodes: {},
+    barcode: '',              // legacy, replaced by variants
+    barcodesBySize: {},       // legacy, replaced by variants
     currency: state.settings.currency,
     ...overrides
   };
@@ -1149,20 +1183,13 @@ async function renderEditor(){
         </div>
         <div class="field">
           <label>Product Code / SKU</label>
-          <input value="${escapeAttr(p.code)}" oninput="upd('code',this.value)" placeholder="e.g. FK-DR-001">
+          <input id="codeInput" value="${escapeAttr(p.code)}" onchange="setCode(active(),this.value)" placeholder="Automatic, e.g. FK-DR-001">
+          <div class="var-help" id="codeHint">${codeHint(p)}</div>
         </div>
         <div class="field">
           <label>Category</label>
-          <input value="${escapeAttr(p.category)}" oninput="upd('category',this.value)" placeholder="e.g. Dresses > Eveningwear" list="categoryList">
+          <input value="${escapeAttr(p.category)}" oninput="upd('category',this.value)" onchange="renderEditor()" placeholder="e.g. Dresses > Eveningwear" list="categoryList">
           <datalist id="categoryList">${[...new Set(state.products.map(x=>x.category).filter(Boolean))].map(c=>`<option value="${escapeAttr(c)}">`).join('')}</datalist>
-        </div>
-        <div class="field">
-          <label>Barcode (EAN-13)</label>
-          <div style="display:flex;gap:6px;align-items:center">
-            <input id="barcodeInput-${p.id}" value="${escapeAttr(p.barcode||'')}" oninput="upd('barcode',this.value);renderBarcodePreview('${p.id}')" placeholder="Auto-generated" style="flex:1;font-family:monospace;letter-spacing:2px">
-            <button class="small-action" onclick="regenerateBarcode('${p.id}')" title="Generate new barcode">↻</button>
-          </div>
-          <div class="barcode-img" id="barcodePreview-${p.id}"></div>
         </div>
         <div class="field field-full">
           <label>SEO Keywords (Google)</label>
@@ -1181,14 +1208,6 @@ async function renderEditor(){
     </div>
 
     ${renderSizesSection(p, idx)}
-
-    <div class="section">
-      <div class="section-title">Colours <button class="small-action" onclick="copyFromPrev('colours')" ${idx===0?'disabled':''}>↑ Copy from previous</button></div>
-      <div class="chip-row">
-        ${p.colours.map(c=>`<div class="chip active removable" onclick="removeColour('${escapeAttr(c)}')">${escapeHtml(c)} <span class="x">×</span></div>`).join('')}
-        <input class="chip-input" placeholder="+ colour" onkeydown="if(event.key==='Enter'){addColour(this.value);this.value=''}">
-      </div>
-    </div>
 
     <div class="section">
       <div class="section-title">Pricing (${state.settings.currency})</div>
@@ -1228,8 +1247,8 @@ async function renderEditor(){
       <div class="section-title">Inventory & Shipping</div>
       <div class="field-grid">
         <div class="field">
-          <label>Total Stock (sum of per-size stock)</label>
-          <input type="number" value="${Object.values(p.stockBySize).reduce((a,b)=>a+(parseInt(b)||0),0)}" disabled style="background:var(--panel-2);color:var(--pink);font-weight:600">
+          <label>Total Stock (sum of all colours and sizes)</label>
+          <input type="number" id="totalStockOut" value="${calcTotalStock(p)}" disabled style="background:var(--panel-2);color:var(--pink);font-weight:600">
         </div>
         <div class="field">
           <label>Weight (grams) — for shipping calc</label>
@@ -1265,7 +1284,7 @@ async function renderEditor(){
   await renderSlotThumbs(p);
   await renderGalleryThumbs(p);
   renderCalc();
-  renderBarcodeAfterEditor(p);
+  drawBarcodes();
   attachDrop('dropGallery', files=>addGalleryImages(files));
   [1,2,3].forEach(n => attachDrop('slotDrop'+n, files=>addSlotImages(n, files)));
 }
@@ -1399,7 +1418,11 @@ async function duplicateProduct(){
   const copy = newProduct({
     ...p,
     id: uid(),
-    code: p.code + '-COPY',
+    code: '',   // the copy gets its own SKU and barcodes
+    barcode: '', barcodesBySize: {}, manualReviewDone: false,
+    variants: (p.variants||[]).map(v => ({...v, sku:'', barcode:''})),
+    offered: {colours:[...(p.offered?.colours||[])], sizes:[...(p.offered?.sizes||[])]},
+    colourCodes: {...(p.colourCodes||{})},
     slot1ImageIds: newSlot1,
     slot2ImageIds: newSlot2,
     slot3ImageIds: newSlot3,
@@ -1416,10 +1439,11 @@ async function duplicateProduct(){
   });
   state.products.splice(state.products.indexOf(p)+1, 0, copy);
   state.activeId = copy.id;
+  await issueCodes(copy);
   await saveProduct(copy);
   await saveMeta();
   renderAll();
-  showToast('✓ Duplicated with independent images');
+  showToast('✓ Duplicated with its own SKU and barcodes');
 }
 function deleteProduct(){
   const p = active(); if (!p) return;
@@ -1428,6 +1452,7 @@ function deleteProduct(){
   if (p.sizingChartId) deleteImage(p.sizingChartId);
   STORE.delete('fk:p:'+p.id).catch(()=>{});
   deleteProductFromCloud(p.id);  // Also remove from cloud
+  withRegister(reg => { for (const e of reg) if (e.pid === p.id && !e.gone) { e.gone = 'deleted'; e.name = p.name; } });  // codes stay blocked
   const idx = state.products.indexOf(p);
   state.products.splice(idx,1);
   state.activeId = state.products[Math.min(idx,state.products.length-1)]?.id || null;
@@ -1439,46 +1464,17 @@ function upd(field,val){
   saveProduct(p);
   if (field==='name'||field==='code') renderList();
 }
-function toggleSize(s){
-  const p = active();
-  if (p.sizes.includes(s)) { p.sizes = p.sizes.filter(x=>x!==s); delete p.stockBySize[s]; }
-  else p.sizes.push(s);
-  saveProduct(p); renderEditor();
-}
 function addCustomSize(v){
-  v = v.trim(); if (!v) return;
+  v = normSize(v); if (!v) return;
   const p = active();
   if (!p.sizes.includes(v)) p.sizes.push(v);
-  saveProduct(p); renderEditor();
-}
-function removeSize(s){
-  const p = active();
-  p.sizes = p.sizes.filter(x=>x!==s);
-  delete p.stockBySize[s];
-  saveProduct(p); renderEditor();
-}
-function updStock(size, val){
-  const p = active();
-  if (!p.stockBySize) p.stockBySize = {};
-  const n = parseInt(val);
-  if (isNaN(n) || n === 0) delete p.stockBySize[size];
-  else p.stockBySize[size] = n;
-  saveProduct(p);
-  // Update the totals inline without full re-render so input doesn't lose focus
-  const total = Object.values(p.stockBySize).reduce((a,b)=>a+(parseInt(b)||0),0);
-  document.querySelectorAll('.stock-total-val').forEach(el => el.textContent = total);
-  document.querySelectorAll('.section input[disabled]').forEach(el => { if (el.style.color.includes('pink') || el.style.color.includes('255, 0, 110')) el.value = total; });
+  changedChoice(p);
 }
 function addColour(v){
-  v = v.trim(); if (!v) return;
-  const p = active();
-  if (!p.colours.includes(v)) p.colours.push(v);
-  saveProduct(p); renderEditor();
-}
-function removeColour(c){
-  const p = active();
-  p.colours = p.colours.filter(x=>x!==c);
-  saveProduct(p); renderEditor();
+  v = normColour(v); if (!v) return;
+  const p = active(), same = p.colours.find(c => c.toLowerCase() === v.toLowerCase());
+  if (!same) p.colours.push(v);
+  offer(p, [v], []); changedChoice(p);
 }
 function copyFromPrev(field){
   const idx = state.products.findIndex(p=>p.id===state.activeId);
@@ -1624,8 +1620,8 @@ function openSettings(){
     </div>
     <div style="border-top:1px solid var(--border);padding-top:14px;margin-top:14px">
       <label style="display:block;margin-bottom:8px">🏷 Barcodes</label>
-      <button class="btn" onclick="generateMissingBarcodes();this.closest('.modal-bg').remove()">Generate missing barcodes for all products</button>
-      <div class="help" style="margin-top:6px">Assigns a new EAN-13 barcode to any product that doesn't have one yet. Won't overwrite existing barcodes.</div>
+      <button class="btn" onclick="this.closest('.modal-bg').remove();openRegister()">Open SKU & barcode register</button>
+      <div class="help" style="margin-top:6px">Every code issued, with a duplicate check.</div>
     </div>
     <div style="border-top:1px solid var(--border);padding-top:14px;margin-top:14px">
       <label style="display:block;margin-bottom:8px">⚠ Restore from backup</label>
@@ -1704,10 +1700,7 @@ async function exportFKStockList(){
     const rowNum = i + 2;
 
     // Build sizes string: "1 x S, 2 x M"
-    const sizesStr = Object.entries(p.stockBySize||{})
-      .filter(([,q]) => parseInt(q) > 0)
-      .map(([s,q]) => `${q} x ${s}`)
-      .join(', ') || p.sizes.join(', ');
+    const sizesStr = stocked(p).map(v => `${v.qty} x ${[v.colour, sizeLabel(v.size)].filter(Boolean).join(' ')}`).join(', ') || p.sizes.join(', ');
 
     // Total quantity
     const totalQty = calcTotalStock(p);
@@ -1817,6 +1810,14 @@ async function exportFKStockList(){
   }
   wsSizing.views = [{ state: 'frozen', ySplit: 1 }];
 
+  // ============ THIRD WORKSHEET: one row per colour and size ============
+  const wsVar = wb.addWorksheet('Variants');
+  wsVar.columns = [['SKU',22],['PRODUCT NAME',40],['COLOUR',16],['SIZE',10],['QTY',8],['PRICE',12],['BARCODE',18]].map(([header,width]) => ({header, key:header, width}));
+  wsVar.getRow(1).font = { bold: true, size: 11 };
+  for (const v of variantRows().rows) wsVar.addRow({'SKU':v.sku, 'PRODUCT NAME':v.p.name, 'COLOUR':v.colour, 'SIZE':sizeLabel(v.size), 'QTY':v.qty, 'PRICE':parseFloat(v.p.retailPrice)||null, 'BARCODE':v.barcode});
+  wsVar.getColumn(7).numFmt = '@';
+  wsVar.views = [{ state: 'frozen', ySplit: 1 }];
+
   // Save
   const buf = await wb.xlsx.writeBuffer();
   const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -1912,6 +1913,7 @@ async function exportData(){
   ];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Products');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(variantRows().rows.map(v => ({'SKU':v.sku, 'Name':v.p.name, 'Colour':v.colour, 'Size':sizeLabel(v.size), 'Qty':v.qty, 'Barcode':v.barcode}))), 'Variants');
   const xlsxBuf = XLSX.write(wb, {bookType:'xlsx', type:'array'});
   zip.file('FashionKiller_Products.xlsx', xlsxBuf);
 
@@ -2025,7 +2027,7 @@ async function renderTable(){
     return `<tr>
       <td class="row-num" style="vertical-align:middle">${i+1}</td>
       <td><div class="table-img-strip" id="imgstrip-${p.id}">${allImgs.map(id=>`<div class="timg" id="timg-${p.id}-${id}" onclick="openLightboxFromId('${id}')"></div>`).join('')}${allImgs.length===0?'<span style="font-size:10px;color:var(--muted)">-</span>':''}</div></td>
-      <td><input value="${escapeAttr(p.code)}" oninput="updField('${p.id}','code',this.value)" placeholder="SKU" style="width:100px"></td>
+      <td><input value="${escapeAttr(p.code)}" onchange="updField('${p.id}','code',this.value)" placeholder="SKU" style="width:100px"></td>
       <td><textarea oninput="updField('${p.id}','name',this.value)" style="min-width:180px;min-height:40px">${escapeHtml(p.name||'')}</textarea></td>
       <td><textarea oninput="updField('${p.id}','shortDescription',this.value)" style="min-width:180px;min-height:40px">${escapeHtml(p.shortDescription||'')}</textarea></td>
       <td><textarea oninput="updField('${p.id}','description',this.value)" placeholder="Full description...">${escapeHtml(p.description||'')}</textarea></td>
@@ -2246,6 +2248,7 @@ function sortTable(col){
   renderTable();
 }
 function updField(id, field, val){
+  if (field === 'code') return setCode(state.products.find(x=>x.id===id), val);
   const p = state.products.find(x=>x.id===id);
   if (!p) return;
   p[field] = val;
@@ -2416,8 +2419,7 @@ async function applySmartImport(ex, supplierUrl){
     const cb = document.getElementById('si-'+src);
     if (cb && cb.checked && ex[src]) p[dst] = ex[src];
   }
-  if (document.getElementById('si-sizes')?.checked && Array.isArray(ex.sizes)) p.sizes = ex.sizes;
-  if (document.getElementById('si-colours')?.checked && Array.isArray(ex.colours)) p.colours = ex.colours;
+  offer(p, document.getElementById('si-colours')?.checked && Array.isArray(ex.colours) ? ex.colours : [], document.getElementById('si-sizes')?.checked && Array.isArray(ex.sizes) ? ex.sizes : []);
   if (document.getElementById('si-costPrice')?.checked && ex.price){
     // If currency is foreign, store as cost; user will adjust
     p.costPrice = ex.price;
@@ -2445,7 +2447,8 @@ Return ONLY valid JSON, no markdown. Schema:
   "category": "best-fit category like 'Dresses' or 'Tops > Blouses'",
   "price": number or null (the main product's current price, not the crossed-out price, not a related item's price),
   "currency": "ZAR" or "USD" etc,
-  "colours": ["Black","Red"],
+  "colours": ["Black","Red"] (every colour option offered),
+  "sizes": ["S","M","L"] (every size option offered),
   "supplier_url": url if visible, else null,
   "photos": [{"slice": 1, "box": [x1, y1, x2, y2]}],
   "sizing_chart": [{"slice": 3, "box": [x1, y1, x2, y2]}],
@@ -2558,9 +2561,23 @@ function siCropSummary(k, c){
 }
 
 function siPageFields(ex){
-  return [['name','Name'],['shortDescription','Short Desc'],['category','Category'],['tags','Tags'],['keywords','Keywords'],['colours','Colours'],['costPrice','Price'],['supplierName','Supplier']]
+  return [['name','Name'],['shortDescription','Short Desc'],['category','Category'],['tags','Tags'],['keywords','Keywords'],['costPrice','Price'],['supplierName','Supplier']]
     .map(([k,label]) => ({k, label, val: k==='costPrice' ? ex.price : ex[k]}))
     .filter(f => Array.isArray(f.val) ? f.val.length : (f.val != null && f.val !== ''));
+}
+
+// Everything the supplier offers, as a blank quantity grid
+function siOrderGrid(pg){
+  const clean = (a, f) => [...new Set((Array.isArray(a) ? a : []).map(x => f(String(x))).filter(Boolean))];
+  let sizes = clean(pg.sizes?.length ? pg.sizes : pg.ex.sizes, normSize);
+  if (!sizes.length) sizes = clean((pg.crops.chart?.result?.rows||[]).map(r => r.size), normSize);
+  pg.offer = {colours: clean(pg.ex.colours, normColour), sizes};
+  pg.qty = pg.qty || {};
+  return qtyTable(pg.offer.colours.length ? pg.offer.colours : [''], sizes.length ? sizes : ['ONE_SIZE'], c => c || 'No colour', (c,s) => pg.qty[c+'|'+s], (ci,si) => `oninput="siSetQty(${ci},${si},this.value)"`);
+}
+function siSetQty(ci, si, val){
+  const {colours, sizes} = siPage.offer;
+  siPage.qty[(colours[ci]||'')+'|'+(sizes[si]||'ONE_SIZE')] = Math.max(0, parseInt(val)||0);
 }
 
 function showSiPage(keepTicks){
@@ -2586,6 +2603,9 @@ function showSiPage(keepTicks){
       <div class="si-photos">${pg.extra.map((c,i) => `<label class="si-pick"><input type="checkbox" ${c.on ? 'checked' : ''} aria-label="Save photo ${i+1}" onchange="siPage.extra[${i}].on=this.checked"><img src="${c.url}" alt=""></label>`).join('')}</div>` : ''}
     ${!pg.ext && pg.extra.length ? `<label class="si-crop-title"><input type="checkbox" id="si-extra" checked> Add ${pg.extra.length} more photo${pg.extra.length>1?'s':''} to the gallery</label>
       <div class="extracted-img-row">${pg.extra.map(c => `<img src="${c.url}" alt="" style="height:80px;border-radius:4px">`).join('')}</div>` : ''}
+    <div class="si-head" style="margin-top:14px">What was ordered</div>
+    <div class="var-help" style="margin-bottom:8px">Enter quantities. Only colours and sizes with a quantity are saved, each with its own SKU and barcode.</div>
+    ${siOrderGrid(pg)}
     <div style="margin-top:12px">${siPageFields(pg.ex).map(f => `
       <div class="extracted-row">
         <input type="checkbox" id="si-${f.k}" checked>
@@ -2612,6 +2632,16 @@ async function applySiPage(){
   if (fields.some(f => f.k === 'costPrice') && pg.ex.currency) p.currency = pg.ex.currency;
   if (url) p.supplierUrl = url;
 
+  offer(p, pg.offer.colours, pg.offer.sizes.filter(s => s !== 'ONE_SIZE'));
+  for (const c of pg.offer.colours.length ? pg.offer.colours : ['']) for (const s of pg.offer.sizes.length ? pg.offer.sizes : ['ONE_SIZE']){
+    const q = pg.qty[c+'|'+s];
+    if (!q) continue;
+    if (c && !p.colours.includes(c)) p.colours.push(c);
+    if (!p.sizes.includes(s)) p.sizes.push(s);
+    setVariantQty(p, c, s, q);
+  }
+  deriveStock(p);
+
   // A repeat import replaces the crops of the last one, but never images added by hand
   const place = async (key, crops) => {
     const old = new Set(p.pageImportIds||[]), ids = [];
@@ -2634,6 +2664,7 @@ async function applySiPage(){
   const live = new Set([1,2,3].flatMap(n => p['slot'+n+'ImageIds']||[]).concat(p.galleryImageIds||[]));
   p.pageImportIds = [...new Set([...(p.pageImportIds||[]), ...added])].filter(id => live.has(id));
   p.manualOverrideOpen = true;
+  await issueCodes(p);
   await saveProduct(p);
   if (pg.isNew) await saveMeta();
   document.getElementById('siDrop')?.closest('.modal-bg').remove();
@@ -2875,6 +2906,7 @@ document.addEventListener('click', e=>{
 async function exportWooCommerce(){
   if (!state.products.length){ alert('No products to export'); return; }
   showToast('Building WooCommerce CSV...');
+  await adoptProducts();
   const zip = new JSZip();
   const imgFolder = zip.folder('images');
   const sizingFolder = zip.folder('sizing-charts');
@@ -2901,12 +2933,16 @@ async function exportWooCommerce(){
       const url = await loadImage(sizingId);
       if (url) sizingFolder.file(`${codeSlug}_sizing.jpg`, dataUrlToBlob(url));
     }
-    const totalStock = Object.values(p.stockBySize||{}).reduce((a,b)=>a+(parseInt(b)||0),0);
+    const totalStock = calcTotalStock(p), vars = stocked(p), single = vars.length < 2, only = vars[0];
+    const uniq = f => [...new Set(vars.map(f))], hasColour = vars.some(v => v.colour), wooColour = v => v.colour || 'Unspecified';
+    const sizeVals = vars.length ? uniq(v => sizeLabel(v.size)) : p.sizes, colourVals = vars.length ? (hasColour ? uniq(wooColour) : []) : p.colours;
     const stockBreakdown = Object.entries(p.stockBySize||{}).map(([s,q])=>`${s}:${q}`).join(', ');
     // WooCommerce CSV columns
     rows.push({
-      'Type': p.sizes.length>1 || p.colours.length>1 ? 'variable' : 'simple',
-      'SKU': p.code,
+      'Type': single ? 'simple' : 'variable',
+      'SKU': single && only ? only.sku : p.code,
+      'Parent': '',
+      'GTIN, UPC, EAN, or ISBN': single && only ? only.barcode : '',
       'Name': p.name,
       'Published': 1,
       'Featured': 0,
@@ -2915,7 +2951,7 @@ async function exportWooCommerce(){
       'Description': p.description,
       'Tax status': 'taxable',
       'In stock?': totalStock > 0 ? 1 : 0,
-      'Stock': totalStock,
+      'Stock': single ? totalStock : '',
       'Backorders allowed?': 0,
       'Weight (g)': p.weightGrams,
       'Allow customer reviews?': 1,
@@ -2925,11 +2961,11 @@ async function exportWooCommerce(){
       'Tags': p.tags,
       'Images': imgFiles.join(', '),
       'Attribute 1 name': 'Size',
-      'Attribute 1 value(s)': p.sizes.join(' | '),
+      'Attribute 1 value(s)': sizeVals.join(', '),
       'Attribute 1 visible': 1,
       'Attribute 1 global': 1,
-      'Attribute 2 name': 'Colour',
-      'Attribute 2 value(s)': p.colours.join(' | '),
+      'Attribute 2 name': colourVals.length ? 'Colour' : '',
+      'Attribute 2 value(s)': colourVals.join(', '),
       'Attribute 2 visible': 1,
       'Attribute 2 global': 1,
       'Meta: _cost_price': cost,
@@ -2950,19 +2986,33 @@ async function exportWooCommerce(){
       'Meta: _feature': p.specs?.feature || '',
       'Meta: _care_instructions': p.careInstructions || '',
       'Meta: _model_info': p.modelInfo || '',
+      'Meta: _barcode': single && only ? only.barcode : '',
+    });
+    // Each colour and size is a variation under its product, with its own SKU, barcode and stock
+    if (!single) for (const v of vars) rows.push({
+      'Type': 'variation', 'SKU': v.sku, 'Parent': p.code, 'GTIN, UPC, EAN, or ISBN': v.barcode,
+      'Name': `${p.name} - ${[v.colour, sizeLabel(v.size)].filter(Boolean).join(', ')}`,
+      'Published': 1, 'Tax status': 'taxable', 'In stock?': 1, 'Stock': v.qty, 'Backorders allowed?': 0,
+      'Weight (g)': p.weightGrams, 'Sale price': p.salePrice, 'Regular price': p.retailPrice,
+      'Attribute 1 name': 'Size', 'Attribute 1 value(s)': sizeLabel(v.size), 'Attribute 1 global': 1,
+      'Attribute 2 name': hasColour ? 'Colour' : '', 'Attribute 2 value(s)': hasColour ? wooColour(v) : '', 'Attribute 2 global': 1,
+      'Meta: _barcode': v.barcode,
     });
   }
   const ws = XLSX.utils.json_to_sheet(rows);
   const csv = XLSX.utils.sheet_to_csv(ws);
   zip.file('FashionKiller_WooCommerce.csv', csv);
-  zip.file('README.txt', `FashionKiller WooCommerce Import\n================================\n\n1. In WordPress admin: Products > Import\n2. Upload FashionKiller_WooCommerce.csv\n3. Map columns (defaults should work)\n4. Upload images from /images folder to Media Library first, OR use a plugin like WP All Import to auto-match by filename.\n\nImage filenames in the CSV match the files in /images/.\nSizing charts are in /sizing-charts/ — link these manually in product descriptions.\n`);
+  zip.file('README.txt', `FashionKiller WooCommerce Import\n================================\n\n1. In WordPress admin: Products > Import\n2. Upload FashionKiller_WooCommerce.csv\n3. Map columns (defaults should work)\n4. Upload images from /images folder to Media Library first, OR use a plugin like WP All Import to auto-match by filename.\n\nImage filenames in the CSV match the files in /images/.\nEach colour and size is a separate variation with its own SKU, stock and barcode. Keep the Parent column mapped.\nSizing charts are in /sizing-charts/ — link these manually in product descriptions.\n`);
   const blob = await zip.generateAsync({type:'blob'});
   saveAs(blob, `FashionKiller_WooCommerce_${new Date().toISOString().slice(0,10)}.zip`);
   showToast('✓ WooCommerce CSV ready!');
 }
 
 // ============ BACKUP / RESTORE ============
+const productImageIds = p => [...new Set([...(p.slot1ImageIds||[]), ...(p.slot2ImageIds||[]), ...(p.slot3ImageIds||[]), ...(p.galleryImageIds||[]), ...(p.imageIds||[]), p.sizingChartId].filter(Boolean))];
+
 async function exportBackup(){
+  await adoptProducts();
   showToast('Building full backup...');
   const zip = new JSZip();
   // All product data
@@ -2970,19 +3020,16 @@ async function exportBackup(){
     version: 1,
     exportedAt: new Date().toISOString(),
     settings: state.settings,
-    products: state.products
+    products: state.products,
+    register
   };
   zip.file('data.json', JSON.stringify(backup, null, 2));
   // All images
   const imgFolder = zip.folder('images');
   for (const p of state.products){
-    for (const id of p.imageIds){
+    for (const id of productImageIds(p)){
       const url = await loadImage(id);
       if (url) imgFolder.file(id+'.jpg', dataUrlToBlob(url));
-    }
-    if (p.sizingChartId){
-      const url = await loadImage(p.sizingChartId);
-      if (url) imgFolder.file(p.sizingChartId+'.jpg', dataUrlToBlob(url));
     }
   }
   const blob = await zip.generateAsync({type:'blob'});
@@ -3007,6 +3054,14 @@ async function restoreBackup(file){
     }
     state.products = backup.products || [];
     state.settings = {...state.settings, ...(backup.settings||{})};
+    // Codes are only ever added: ones issued since the backup stay blocked
+    await withRegister(reg => {
+      const kept = new Set(state.products.map(p => p.id));
+      for (const e of reg) if (e.pid && !kept.has(e.pid) && !e.gone) e.gone = 'deleted';
+      const have = new Set(reg.map(e => `${e.sku}|${e.barcode}|${e.pid}`));
+      for (const e of backup.register||[]) if (!have.has(`${e.sku}|${e.barcode}|${e.pid}`)) reg.push(e);
+    });
+    await adoptProducts();
     // Restore images
     const imgFolder = zip.folder('images');
     if (imgFolder){
@@ -3037,56 +3092,6 @@ function blobToDataUrl(blob){
 
 // ============ INTAKE PIPELINE ============
 // ============ SIZES SECTION (category-aware) ============
-function renderSizesSection(p, idx){
-  const total = Object.values(p.stockBySize||{}).reduce((a,b)=>a+(parseInt(b)||0),0);
-  const isAccessory = isAccessoryCategory(p.category);
-  const isShoe = isShoeCategory(p.category);
-  const chips = getSizeChips(p);
-  const title = isAccessory ? 'Quantity Ordered' : 'Sizes Ordered';
-
-  let html = '<div class="section">';
-  html += '<div class="section-title">' + title + ' <button class="small-action" onclick="copyFromPrev(\'sizes\')" ' + (idx===0?'disabled':'') + '>↑ Copy from previous</button></div>';
-
-  if (isAccessory) {
-    html += '<div class="help" style="margin-bottom:8px">This is an accessory — enter total quantity ordered</div>';
-    html += '<div class="stock-grid" style="max-width:200px">';
-    html += '<div class="stock-cell"><div class="stock-size">QTY</div>';
-    html += '<input type="number" min="0" value="' + (p.stockBySize['ONE_SIZE']||'') + '" placeholder="0" oninput="updStock(\'ONE_SIZE\',this.value)"></div>';
-    html += '<div class="stock-cell stock-total"><div class="stock-size">TOTAL</div><div class="stock-total-val">' + total + '</div></div>';
-    html += '</div>';
-  } else {
-    if ((p.sizingChartData||[]).length) {
-      html += '<div class="help" style="margin-bottom:8px">Detected in sizing chart: ' + p.sizingChartData.map(function(r){return escapeHtml(r.size)}).join(', ') + ' — click the chips below to select which you ordered</div>';
-    } else {
-      html += '<div class="help" style="margin-bottom:8px">' + (isShoe ? 'Shoe sizes 36-41 shown' : 'Click to select the sizes you ordered') + '</div>';
-    }
-    html += '<div class="chip-row">';
-    chips.forEach(function(s){
-      html += '<div class="chip ' + (p.sizes.includes(s)?'active':'') + '" onclick="toggleSize(\'' + s + '\')">' + s + '</div>';
-    });
-    p.sizes.filter(function(s){ return !chips.includes(s); }).forEach(function(s){
-      html += '<div class="chip active removable" onclick="removeSize(\'' + escapeAttr(s) + '\')">' + escapeHtml(s) + ' <span class="x">×</span></div>';
-    });
-    html += '<input class="chip-input" placeholder="+ custom" onkeydown="if(event.key===\'Enter\'){addCustomSize(this.value);this.value=\'\'}">';
-    html += '</div>';
-
-    if (p.sizes.length) {
-      html += '<div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">';
-      html += '<label style="display:block;margin-bottom:8px">Stock per size</label>';
-      html += '<div class="stock-grid">';
-      p.sizes.forEach(function(s){
-        html += '<div class="stock-cell"><div class="stock-size">' + escapeHtml(s) + '</div>';
-        html += '<input type="number" min="0" value="' + (p.stockBySize[s]||'') + '" placeholder="0" oninput="updStock(\'' + escapeAttr(s) + '\',this.value)"></div>';
-      });
-      html += '<div class="stock-cell stock-total"><div class="stock-size">TOTAL</div><div class="stock-total-val">' + total + '</div></div>';
-      html += '</div></div>';
-    } else {
-      html += '<div class="help" style="margin-top:8px">Pick sizes above to set stock per size</div>';
-    }
-  }
-  html += '</div>';
-  return html;
-}
 
 const CTA_PHRASES = [
   "⚡ LET'S GO",
@@ -3250,13 +3255,10 @@ function toggleOverride(){
   renderEditor();
 }
 
-function toggleReviewed(){
+async function toggleReviewed(){
   const p = active();
   if (!p.manualReviewDone) {
-    // Warn if SKU is blank
-    if (!p.code || !p.code.trim()) {
-      if (!confirm('⚠ Product Code / SKU is blank!\n\nThis will cause issues in exports and on the website. Mark as complete anyway?')) return;
-    }
+    if (!p.code) await issueCodes(p, true);
   }
   p.manualReviewDone = !p.manualReviewDone;
   saveProduct(p);
@@ -3392,7 +3394,7 @@ async function applySlotResult(n, result){
     if (result.price != null) p.costPrice = result.price;  // cost price, will be adjusted
     if (result.currency) p.currency = result.currency;
     // Do NOT auto-select sizes from Slot 1 — Dommie manually picks ordered sizes
-    if (Array.isArray(result.colours) && result.colours.length) p.colours = result.colours;
+    offer(p, Array.isArray(result.colours) ? result.colours : [], Array.isArray(result.sizes_shown) ? result.sizes_shown : []);
     if (result.supplier_url) p.supplierUrl = result.supplier_url;
   } else if (n === 2){
     if (Array.isArray(result.rows)){
@@ -3572,8 +3574,8 @@ function calcEAN13CheckDigit(digits12){
 }
 
 function generateEAN13(){
-  // SA prefix 600 + 9 random digits + 1 check digit
-  const prefix = '600';
+  // In-store prefix 200 + 9 random digits + 1 check digit. Use newBarcode() to get one that is not taken.
+  const prefix = '200';
   let middle = '';
   for (let i = 0; i < 9; i++) middle += Math.floor(Math.random() * 10);
   const digits12 = prefix + middle;
@@ -3586,131 +3588,436 @@ function validateEAN13(code){
   return calcEAN13CheckDigit(code.slice(0, 12)) === parseInt(code[12]);
 }
 
-function renderBarcodePreview(productId){
-  const input = document.getElementById('barcodeInput-'+productId);
-  const preview = document.getElementById('barcodePreview-'+productId);
-  if (!preview) return;
-  const code = input ? input.value.trim() : '';
-  if (!code || !validateEAN13(code)) {
-    preview.innerHTML = code.length > 0 ? '<span style="font-size:10px;color:#f87171">Invalid EAN-13</span>' : '';
-    return;
+
+
+
+
+// ============ VARIANTS, SKUS AND BARCODES ============
+// p.variants = [{colour, size, qty, sku, barcode}]: one entry, one SKU and one barcode per colour and size.
+// SKU = FK-<category>-<number>-<colour>-<size>, e.g. FK-DR-014-GLD-S. p.code holds the FK-DR-014 part.
+// Every code ever issued stays in the register (fk:register), so none is handed out twice, even after a delete.
+let register = [];
+const STANDARD_CODE = /^FK-[A-Z]{2}-\d{3,}$/;
+
+// First match wins, so "Shoes > Dress shoes" is SH and "Shirt dress" is DR
+const CATEGORY_CODES = [
+  [/shoe|heel|boot|sandal|sneaker|footwear|pump/i,'SH'], [/bag|purse|clutch|tote/i,'BG'], [/jewel|earring|necklace|bracelet|\brings?\b/i,'JW'],
+  [/swim|bikini|beachwear/i,'SW'], [/lingerie|\bbras?\b|underwear|sleepwear|nightwear|pyjama|pajama/i,'LN'], [/jumpsuit|playsuit|romper|bodysuit/i,'JS'],
+  [/\bsets?\b|co-?ord|two.?piece/i,'ST'], [/dress|gown/i,'DR'], [/skirt/i,'SK'], [/jean|denim/i,'JN'], [/\bshorts\b/i,'SR'],
+  [/trouser|pants|legging|\bbottoms?\b/i,'PT'], [/jacket|coat|blazer|outerwear/i,'JK'], [/knit|sweater|cardigan|jersey|hoodie|pullover/i,'KN'],
+  [/top|blouse|shirt|\btees?\b|cami|vest/i,'TP'], [/accessor|belt|scarf|\bhats?\b|sunglass|\bcaps?\b/i,'AC'],
+];
+const categoryCode = c => (CATEGORY_CODES.find(([re]) => re.test(c||'')) || [0,'GN'])[1];
+
+const COLOUR_CODES = {black:'BLK',white:'WHT',red:'RED',green:'GRN',blue:'BLU',navy:'NVY',gold:'GLD',golden:'GLD',silver:'SLV',pink:'PNK',purple:'PRP',yellow:'YLW',orange:'ORG',brown:'BRN',grey:'GRY',gray:'GRY',beige:'BGE',cream:'CRM',khaki:'KHK',burgundy:'BUR',maroon:'MRN',nude:'NUD',apricot:'APR',champagne:'CHP',leopard:'LEO',multi:'MLT',multicolour:'MLT',multicolor:'MLT',turquoise:'TRQ',camel:'CML',coffee:'COF',ivory:'IVR'};
+function colourCode(name){
+  const words = String(name).toLowerCase().replace(/[^a-z0-9 ]+/g,' ').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return 'COL';
+  const one = w => COLOUR_CODES[w] || (w[0] + w.slice(1).replace(/[aeiou]/g,'') + w.slice(1)).slice(0,3).toUpperCase();
+  if (words.length === 1) return one(words[0]);
+  // "Wine red" → WRD, "Dark grey" → DGY, "Dark green" → DGN
+  const base = one(words[words.length-1]);
+  return words[0][0].toUpperCase() + base[0] + base[base.length-1];
+}
+const normColour = c => { c = String(c).trim().replace(/\s+/g,' '); return c.charAt(0).toUpperCase() + c.slice(1); };
+const normSize = s => /^(one|free)[\s_-]*size$/i.test(String(s).trim()) ? 'ONE_SIZE' : String(s).trim();
+const sizeCode = s => s === 'ONE_SIZE' ? 'OS' : (String(s).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6) || 'NA');
+const sizeLabel = s => s === 'ONE_SIZE' ? 'One size' : s;
+
+// All changes go through here: one at a time across tabs, always starting from the saved copy
+async function withRegister(fn){
+  const run = async () => {
+    const saved = await STORE.get('fk:register').catch(() => null);
+    const reg = saved ? JSON.parse(saved.value) : [];
+    const before = JSON.stringify(reg), out = fn(reg), after = JSON.stringify(reg);
+    if (after !== before) await STORE.set('fk:register', after);
+    register = reg;
+    return out;
+  };
+  return navigator.locks ? navigator.locks.request('fk-register', run) : run();
+}
+
+function newBarcode(reg){
+  // 200-299 is the range set aside for in-store use, so these can't clash with a supplier's own barcode
+  const used = new Set(reg.map(e => e.barcode));
+  for (;;){ const c = generateEAN13(); if (!used.has(c)) return c; }
+}
+function nextBase(p, reg){
+  const prefix = `FK-${categoryCode(p.category)}-`;
+  let max = 0;
+  for (const s of [...reg.map(e => e.sku), ...state.products.map(x => x.code)]){
+    if (s && s.startsWith(prefix)) max = Math.max(max, parseInt(s.slice(prefix.length)) || 0);
   }
-  preview.innerHTML = '<svg id="barsvg-'+productId+'"></svg>';
-  try {
-    JsBarcode('#barsvg-'+productId, code, {
-      format: 'EAN13', width: 2, height: 60, displayValue: true,
-      fontOptions: '', font: 'Inter', textAlign: 'center', textPosition: 'bottom',
-      textMargin: 4, fontSize: 14, background: '#ffffff', lineColor: '#000000',
-      margin: 6
-    });
-  } catch(e){ preview.innerHTML = '<span style="font-size:10px;color:#f87171">Barcode error</span>'; }
+  return prefix + String(max+1).padStart(3,'0');
+}
+function variantSku(p, v, reg, self){
+  p.colourCodes = p.colourCodes || {};
+  if (v.colour && !p.colourCodes[v.colour]){
+    const used = Object.values(p.colourCodes), base = colourCode(v.colour);
+    let c = base; for (let n = 2; used.includes(c); n++) c = base + n;
+    p.colourCodes[v.colour] = c;
+  }
+  const base = [p.code, v.colour && p.colourCodes[v.colour], sizeCode(v.size)].filter(Boolean).join('-');
+  let sku = base; for (let n = 2; reg.some(e => e !== self && e.sku === sku); n++) sku = `${base}-${n}`;
+  return sku;
 }
 
-function regenerateBarcode(productId){
-  const p = state.products.find(x => x.id === productId);
-  if (!p) return;
-  p.barcode = generateEAN13();
-  saveProduct(p);
-  renderEditor();
-}
-
-function generateMissingBarcodes(){
-  let count = 0;
-  for (const p of state.products) {
-    if (!p.barcode || !validateEAN13(p.barcode)) {
-      p.barcode = generateEAN13();
-      saveProduct(p);
-      count++;
+// Give a product and its variants their codes. A combination that had codes before gets the same ones back.
+function issueInto(reg, p, force){
+  for (const e of reg) if (e.pid === p.id && e.gone === 'deleted') delete e.gone;  // product restored
+  const live = p.variants.filter(v => v.qty > 0 || v.sku), at = new Date().toISOString().slice(0,10);
+  if (!live.length && !p.code && !force) return;
+  if (!p.code) p.code = nextBase(p, reg);
+  if (!reg.some(e => e.product && e.pid === p.id && e.sku === p.code && !e.gone)) reg.push({product:true, pid:p.id, name:p.name, sku:p.code, barcode:'', colour:'', size:'', at});
+  for (const v of live){
+    let e = reg.find(x => !x.product && !x.gone && x.pid === p.id && x.colour === v.colour && x.size === v.size);
+    if (!e) reg.push(e = {pid:p.id, name:p.name, sku:'', barcode:v.barcode||'', colour:v.colour, size:v.size, at});
+    if (!e.sku.startsWith(p.code+'-')){
+      if (e.sku) reg.push({...e, barcode:'', gone:'replaced'});
+      e.sku = v.sku && v.sku.startsWith(p.code+'-') && !reg.some(x => x !== e && x.sku === v.sku) ? v.sku : variantSku(p, v, reg, e);
     }
-  }
-  if (count > 0) {
-    showToast(`✓ Generated ${count} barcode${count>1?'s':''}`);
-    renderEditor();
-    renderList();
-  } else {
-    showToast('All products already have barcodes');
+    if (!e.barcode) e.barcode = newBarcode(reg);
+    e.name = p.name; v.sku = e.sku; v.barcode = e.barcode;
   }
 }
+async function issueCodes(p, force){ await withRegister(reg => issueInto(reg, p, force)); }
 
-// Auto-render barcode after editor renders
-function renderBarcodeAfterEditor(p){
-  if (p.barcode && validateEAN13(p.barcode)) {
-    setTimeout(() => renderBarcodePreview(p.id), 50);
+// Totals per size are what the rest of the app reads
+function deriveStock(p){
+  p.stockBySize = {};
+  for (const v of p.variants) if (v.qty > 0) p.stockBySize[v.size] = (p.stockBySize[v.size]||0) + v.qty;
+}
+const stocked = p => (p.variants||[]).filter(v => v.qty > 0);
+
+// Products saved before variants existed had stock per size only
+function migrateProduct(p){
+  if (Array.isArray(p.variants)) return false;
+  const colour = (p.colours||[]).length === 1 ? p.colours[0] : '';
+  const sizes = Object.entries(p.stockBySize||{}).filter(([,q]) => parseInt(q) > 0);
+  p.variants = sizes.map(([size,q]) => ({colour, size, qty:parseInt(q), sku:'', barcode:(p.barcodesBySize||{})[size] || (sizes.length === 1 && p.barcode) || ''}));
+  p.offered = p.offered || {colours:[...(p.colours||[])], sizes:[]};
+  return true;
+}
+async function adoptProducts(){
+  const changed = [];
+  await withRegister(reg => {
+    const at = new Date().toISOString().slice(0,10);
+    for (const p of state.products){
+      const before = JSON.stringify(p), isNew = migrateProduct(p);
+      if (isNew){
+        // Block barcodes the old version made for this product but that no variant carries
+        for (const b of new Set([p.barcode, ...Object.values(p.barcodesBySize||{})])){
+          if (b && !p.variants.some(v => v.barcode === b) && !reg.some(e => e.barcode === b)) reg.push({pid:p.id, name:p.name, sku:'', barcode:b, colour:'', size:'', at, gone:'replaced'});
+        }
+      }
+      issueInto(reg, p);
+      if (JSON.stringify(p) !== before) changed.push(p);
+    }
+  });
+  for (const p of changed) await STORE.set('fk:p:'+p.id, JSON.stringify(p)).catch(e => console.warn(e));
+}
+
+// ---- Colours & sizes section ----
+function vSizes(p){
+  const base = isAccessoryCategory(p.category) ? ['ONE_SIZE'] : p.sizes;
+  return [...new Set([...base, ...stocked(p).map(v => v.size)])];
+}
+function vColours(p){
+  const unset = !p.colours.length || stocked(p).some(v => !v.colour);
+  return [...new Set([...p.colours, ...stocked(p).map(v => v.colour).filter(Boolean), ...(unset ? [''] : [])])];
+}
+const colourLabel = (p, c) => c || (p.colours.length ? 'No colour set' : 'No colour');
+
+function renderSizesSection(p, idx){
+  const acc = isAccessoryCategory(p.category), chips = acc ? [] : [...new Set([...getSizeChips(p), ...(p.offered?.sizes||[]), ...p.sizes])].filter(s => s !== 'ONE_SIZE' || p.sizes.includes(s));
+  const cols = [...new Set([...(p.offered?.colours||[]), ...p.colours])];
+  const chip = (list, on, fn) => list.map((x,i) => `<button type="button" class="chip ${on(x)?'active':''}" aria-pressed="${on(x)}" onclick="${fn}(${i})">${escapeHtml(sizeLabel(x))}</button>`).join('');
+  window._chips = {colours: cols, sizes: chips};
+  return `<div class="section var-section">
+    <div class="section-title">Colours & sizes ordered <span style="display:flex;gap:6px">
+      <button class="small-action" onclick="copyFromPrev('colours')" ${idx===0?'disabled':''}>↑ Colours from previous</button>
+      <button class="small-action" onclick="copyFromPrev('sizes')" ${idx===0?'disabled':''}>↑ Sizes from previous</button></span></div>
+    <label>Colours</label>
+    <div class="chip-row">${chip(cols, c => p.colours.includes(c), 'toggleColour')}
+      <input class="chip-input" placeholder="+ colour" aria-label="Add a colour" onkeydown="if(event.key==='Enter'){addColour(this.value)}"></div>
+    ${acc ? '' : `<label style="display:block;margin-top:14px">Sizes</label>
+    <div class="chip-row">${chip(chips, s => p.sizes.includes(s), 'toggleSizeAt')}
+      <input class="chip-input" placeholder="+ custom" aria-label="Add a size" onkeydown="if(event.key==='Enter'){addCustomSize(this.value)}"></div>`}
+    <div id="variantGrid" style="margin-top:16px">${renderVariantGrid(p)}</div>
+    <div id="variantList">${renderVariantList(p)}</div>
+  </div>`;
+}
+function qtyTable(colours, sizes, label, value, handler){
+  return `<div style="overflow-x:auto"><table class="var-grid"><thead><tr><th>Quantity</th>${sizes.map(s => `<th>${escapeHtml(sizeLabel(s))}</th>`).join('')}</tr></thead><tbody>
+    ${colours.map((c,ci) => `<tr><th>${escapeHtml(label(c))}</th>${sizes.map((s,si) => `<td><input type="number" min="0" step="1" value="${value(c,s)||''}" aria-label="${escapeAttr(label(c)+' '+sizeLabel(s))}" ${handler(ci,si)}></td>`).join('')}</tr>`).join('')}
+  </tbody></table></div>`;
+}
+function renderVariantGrid(p){
+  const {sizes, colours} = axes(p);
+  if (!sizes.length) return '<div class="var-help">Pick the sizes that were ordered to enter quantities.</div>';
+  const unset = p.colours.length && colours.includes('');
+  return qtyTable(colours, sizes, c => colourLabel(p,c), (c,s) => p.variants.find(v => v.colour === c && v.size === s)?.qty, (ci,si) => `oninput="setQty(${ci},${si},this.value)" onchange="commitVariants()"`)
+    + `<div class="var-help">Total: <b class="stock-total-val">${calcTotalStock(p)}</b></div>`
+    + (unset ? '<div class="var-help si-warn">Some stock has no colour yet. Enter it next to the right colour, then clear it from "No colour set".</div>' : '');
+}
+function renderVariantList(p){
+  const list = stocked(p);
+  if (!list.length) return '';
+  return `<div style="overflow-x:auto"><table class="var-list"><thead><tr><th>SKU</th><th>Colour</th><th>Size</th><th>Qty</th><th>Barcode</th><th></th></tr></thead><tbody>
+    ${list.map(v => { const i = p.variants.indexOf(v); return `<tr><td class="mono">${escapeHtml(v.sku||'...')}</td><td>${escapeHtml(colourLabel(p,v.colour))}</td><td>${escapeHtml(sizeLabel(v.size))}</td><td>${v.qty}</td>
+      <td><input class="mono" value="${escapeAttr(v.barcode)}" aria-label="Barcode for ${escapeAttr(v.sku)}" onchange="setBarcode(${i},this.value)"></td><td><svg data-bar="${escapeAttr(v.barcode)}"></svg></td></tr>`; }).join('')}
+  </tbody></table></div>`;
+}
+function drawBarcodes(){
+  if (typeof JsBarcode === 'undefined') return;
+  document.querySelectorAll('svg[data-bar]').forEach(s => { if (validateEAN13(s.dataset.bar)) try { JsBarcode(s, s.dataset.bar, {format:'EAN13', width:1, height:26, displayValue:false, margin:4, flat:true}); } catch(e){} });
+}
+function refreshVariants(p, grid){
+  if (p !== active()) return;
+  const g = document.getElementById('variantGrid'), l = document.getElementById('variantList'), code = document.getElementById('codeInput');
+  if (grid && g) g.innerHTML = renderVariantGrid(p);
+  if (l) l.innerHTML = renderVariantList(p);
+  if (code) { code.value = p.code; const h = document.getElementById('codeHint'); if (h) h.innerHTML = codeHint(p); }
+  document.querySelectorAll('.stock-total-val,#totalStockOut').forEach(e => { const t = calcTotalStock(p); if ('value' in e) e.value = t; else e.textContent = t; });
+  drawBarcodes();
+}
+function setVariantQty(p, colour, size, qty){
+  let v = p.variants.find(x => x.colour === colour && x.size === size);
+  if (!v) { if (!qty) return; p.variants.push(v = {colour, size, qty:0, sku:'', barcode:''}); }
+  v.qty = qty;
+}
+// While typing: keep the numbers. On leaving the box: issue the codes.
+function setQty(ci, si, val){
+  const p = active();
+  setVariantQty(p, vColoursCache(p)[ci], vSizesCache(p)[si], Math.max(0, parseInt(val)||0));
+  deriveStock(p); saveProduct(p);
+  document.querySelectorAll('.stock-total-val,#totalStockOut').forEach(e => { const t = calcTotalStock(p); if ('value' in e) e.value = t; else e.textContent = t; });
+}
+// The grid on screen keeps the rows and columns it was drawn with, even if a quantity drops to 0 mid-edit
+const gridAxes = new WeakMap();
+const vColoursCache = p => (gridAxes.get(p) || axes(p)).colours, vSizesCache = p => (gridAxes.get(p) || axes(p)).sizes;
+function axes(p){ const a = {colours: vColours(p), sizes: vSizes(p)}; gridAxes.set(p, a); return a; }
+async function commitVariants(){
+  const p = active(); if (!p) return;
+  await issueCodes(p); saveProduct(p); refreshVariants(p); renderList();
+}
+async function changedChoice(p){
+  // Unticking a colour or size drops its stock. Its codes stay reserved and come back if it is ticked again.
+  deriveStock(p); saveProduct(p); renderEditor();
+}
+function toggleColour(i){
+  const p = active(), c = window._chips.colours[i];
+  if (p.colours.includes(c)){
+    if (p.variants.some(v => v.colour === c && v.qty > 0) && !confirm(`Remove ${c} and its stock from this product?`)) return;
+    if (!p.offered?.colours.includes(c)) offer(p, [c], []);
+    p.colours = p.colours.filter(x => x !== c); p.variants = p.variants.filter(v => v.colour !== c);
+  } else p.colours.push(c);
+  changedChoice(p);
+}
+function toggleSizeAt(i){
+  const p = active(), s = window._chips.sizes[i];
+  if (p.sizes.includes(s)){
+    if (p.variants.some(v => v.size === s && v.qty > 0) && !confirm(`Remove size ${s} and its stock from this product?`)) return;
+    p.sizes = p.sizes.filter(x => x !== s); p.variants = p.variants.filter(v => v.size !== s);
+  } else {
+    p.sizes.push(s);
+    const order = window._chips.sizes; p.sizes.sort((a,b) => order.indexOf(a) - order.indexOf(b));
   }
+  changedChoice(p);
+}
+// What the supplier sells: shown as unticked chips, never counted as ordered
+function offer(p, colours, sizes){
+  const o = p.offered = p.offered || {colours:[], sizes:[]};
+  o.colours = [...new Set([...o.colours, ...(colours||[]).map(normColour).filter(Boolean)])];
+  o.sizes = [...new Set([...o.sizes, ...(sizes||[]).map(normSize).filter(Boolean)])];
+}
+
+// ---- Editing codes by hand ----
+const ownerOf = e => state.products.find(p => p.id === e.pid)?.name || e.name || 'another product';
+function codeHint(p){
+  if (!p.code) return 'Filled in automatically once you enter a quantity.';
+  const want = categoryCode(p.category);
+  if (!STANDARD_CODE.test(p.code)) return `Not in the standard format. <button type="button" class="link-btn" onclick="renewCode()">Give it a standard SKU</button>`;
+  if (p.category && want !== p.code.split('-')[1]) return `Category "${escapeHtml(p.category)}" uses ${want}. <button type="button" class="link-btn" onclick="renewCode()">Update SKU</button>`;
+  return 'Each colour and size below gets its own SKU and barcode.';
+}
+async function setCode(p, raw){
+  const val = String(raw||'').trim().toUpperCase().replace(/\s+/g,'-');
+  if (val === p.code) return refreshVariants(p);
+  if (val){
+    const hit = await withRegister(reg => reg.find(e => e.sku === val && (e.pid !== p.id || e.old)));
+    const other = state.products.find(x => x !== p && x.code === val);
+    if (hit || other){ showToast(`SKU ${val} is already used by ${other?.name || ownerOf(hit)}`); refreshVariants(p); if (state.view === 'table') renderTable(); return; }
+  }
+  await changeBase(p, val);
+}
+function changeBaseIn(reg, p, val){
+  for (const e of reg) if (e.product && e.pid === p.id && !e.gone) e.gone = 'replaced';
+  p.code = val;
+  issueInto(reg, p, true);
+}
+async function changeBase(p, val){
+  await withRegister(reg => changeBaseIn(reg, p, val));
+  saveProduct(p); refreshVariants(p); renderList();
+  if (state.view === 'table') renderTable();
+}
+const renewCode = () => changeBase(active(), '');
+async function setBarcode(i, raw){
+  const p = active(), v = p.variants[i], val = String(raw).trim();
+  if (val === v.barcode) return;
+  if (!validateEAN13(val)) { showToast('That is not a valid 13-digit barcode'); return refreshVariants(p); }
+  const hit = await withRegister(reg => {
+    const e = reg.find(x => x.sku === v.sku && !x.gone), clash = reg.find(x => x.barcode === val && x !== e);
+    if (clash) return clash;
+    if (e){ if (e.barcode) reg.push({...e, sku:'', gone:'replaced'}); e.barcode = val; }
+    v.barcode = val;
+  });
+  if (hit) showToast(`Barcode already used by ${ownerOf(hit)}${hit.size ? ' ('+[hit.colour, sizeLabel(hit.size)].filter(Boolean).join(' ')+')' : ''}`);
+  else saveProduct(p);
+  refreshVariants(p);
+}
+
+// ---- Register window ----
+function findProblems(reg){
+  const group = (list, f) => { const m = new Map(); for (const e of list) if (e[f]) m.set(e[f], [...(m.get(e[f])||[]), e]); return [...m.values()].filter(g => g.length > 1); };
+  const live = reg.filter(e => !e.gone), shared = group(live, "barcode"), byCode = new Map();
+  for (const p of state.products) if (p.code) byCode.set(p.code, [...(byCode.get(p.code)||[]), p]);
+  return {
+    barcodes: shared.filter(g => g.some(e => !e.old)),
+    oldBarcodes: shared.filter(g => g.every(e => e.old)),
+    skus: group(live.filter(e => !e.old), 'sku').concat([...byCode.values()].filter(g => g.length > 1).map(g => g.map(p => ({sku:p.code, pid:p.id, name:p.name})))).filter((g,i,a) => a.findIndex(h => h[0].sku === g[0].sku) === i),
+    old: state.products.filter(p => p.code && !STANDARD_CODE.test(p.code)),
+    uncoloured: state.products.filter(p => p.colours.length && stocked(p).some(v => !v.colour)),
+  };
+}
+async function openRegister(){
+  await adoptProducts();
+  document.getElementById('regModal')?.closest('.modal-bg').remove();
+  const m = document.createElement('div');
+  m.className = 'modal-bg';
+  m.innerHTML = `<div class="modal" id="regModal" style="max-width:1000px">
+    <h3>SKU & barcode register</h3><div id="regProblems"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      <input class="search" id="regSearch" style="flex:1;min-width:220px;font-size:13px" placeholder="Search SKU, barcode or product" aria-label="Search the register" oninput="renderRegister()">
+      <button class="btn" onclick="document.getElementById('regFile').click()">Add old codes from a spreadsheet</button>
+      <button class="btn" onclick="exportRegister()">Export to Excel</button>
+      <input type="file" id="regFile" accept=".xlsx,.xls,.csv" style="display:none" onchange="addOldCodes(this.files[0]);this.value=''"></div>
+    <div id="regRows" style="max-height:50vh;overflow:auto"></div>
+    <div class="modal-actions"><button class="btn btn-primary" onclick="this.closest('.modal-bg').remove()">Close</button></div></div>`;
+  document.body.appendChild(m);
+  renderRegister();
+}
+const regStatus = e => e.old ? 'Old label' : e.gone === 'deleted' ? 'Deleted, still blocked' : e.gone ? 'Replaced, still blocked' : e.product ? 'Product' : 'In use';
+function renderRegister(){
+  const box = document.getElementById('regRows'); if (!box) return;
+  const pr = findProblems(register), n = (c, one, many) => `${c} ${c === 1 ? one : many}`;
+  const names = g => [...new Set(g.map(e => `${ownerOf(e)}${e.size ? ' '+[e.colour, sizeLabel(e.size)].filter(Boolean).join(' ') : ''}`))].slice(0,4).map(escapeHtml).join(', ');
+  const lines = [
+    ...pr.barcodes.slice(0,5).map(g => `Barcode <b>${escapeHtml(g[0].barcode)}</b> is on ${g.length} items: ${names(g)}`),
+    ...(pr.barcodes.length > 5 ? [`and ${n(pr.barcodes.length-5,'more shared barcode','more shared barcodes')}`] : []),
+    ...pr.skus.slice(0,5).map(g => `SKU <b>${escapeHtml(g[0].sku)}</b> is on ${g.length} items: ${names(g)}`),
+    ...(pr.old.length ? [`${n(pr.old.length,'product has a SKU','products have SKUs')} outside the standard format`] : []),
+  ];
+  document.getElementById('regProblems').innerHTML = (lines.length
+    ? `<div class="reg-box bad"><b>To fix</b><ul>${lines.map(l => `<li>${l}</li>`).join('')}</ul><button class="btn btn-primary" onclick="fixCodes()">Fix all</button></div>`
+    : '<div class="reg-box good">No duplicate SKUs or barcodes.</div>')
+    + (pr.oldBarcodes.length ? `<div class="reg-box">${n(pr.oldBarcodes.length,'barcode was','barcodes were')} already printed on more than one old item. Re-enter those items in the app to give each its own: ${pr.oldBarcodes.slice(0,5).map(g => `<b>${escapeHtml(g[0].barcode)}</b> (${names(g)})`).join('; ')}${pr.oldBarcodes.length > 5 ? ' and more' : ''}</div>` : '')
+    + (pr.uncoloured.length ? `<div class="reg-box">${n(pr.uncoloured.length,'product has','products have')} stock with no colour set: ${pr.uncoloured.slice(0,6).map(p => `<button type="button" class="link-btn" onclick="this.closest('.modal-bg').remove();selectProduct('${escapeAttr(p.id)}')">${escapeHtml(p.name||p.code)}</button>`).join(', ')}${pr.uncoloured.length > 6 ? ' and more' : ''}</div>` : '');
+  const q = document.getElementById('regSearch').value.trim().toLowerCase();
+  const rows = register.filter(e => !q || [e.sku, e.barcode, ownerOf(e), e.colour].some(x => String(x||'').toLowerCase().includes(q))).reverse();
+  box.innerHTML = rows.length ? `<table class="var-list"><thead><tr><th>SKU</th><th>Barcode</th><th>Product</th><th>Colour</th><th>Size</th><th>Added</th><th>Status</th></tr></thead><tbody>
+    ${rows.slice(0,300).map(e => `<tr><td class="mono">${escapeHtml(e.sku)}</td><td class="mono">${escapeHtml(e.barcode)}</td><td>${escapeHtml(ownerOf(e))}</td><td>${escapeHtml(e.colour)}</td><td>${escapeHtml(e.size && sizeLabel(e.size))}</td><td>${escapeHtml(e.at)}</td><td>${regStatus(e)}</td></tr>`).join('')}</tbody></table>
+    ${rows.length > 300 ? `<div class="var-help">Showing the newest 300 of ${rows.length}. Search to narrow it down.</div>` : ''}` : '<div class="var-help">Nothing here yet.</div>';
+}
+
+// Standard SKUs for everything, and a new barcode for all but the first item sharing one
+async function fixCodes(){
+  if (!confirm('This gives every product a standard SKU and replaces shared barcodes.\n\nA list of old and new codes downloads so labels can be reprinted. Codes that are already fine stay the same.')) return;
+  const snap = () => new Map(state.products.flatMap(p => p.variants.filter(v => v.sku).map(v => [`${p.id}|${v.colour}|${v.size}`, {p, v, sku:v.sku, barcode:v.barcode, base:p.code}])));
+  const before = snap();
+  await withRegister(reg => {
+    const seen = new Set();
+    for (const p of state.products){
+      if (p.code && (!STANDARD_CODE.test(p.code) || seen.has(p.code))) changeBaseIn(reg, p, '');
+      if (p.code) seen.add(p.code);
+    }
+    for (const g of findProblems(reg).barcodes){
+      const keep = g.find(e => e.old) || g[0];
+      for (const e of g) if (e !== keep && !e.old){
+        e.barcode = newBarcode(reg);
+        const v = state.products.find(p => p.id === e.pid)?.variants.find(x => x.colour === e.colour && x.size === e.size);
+        if (v) v.barcode = e.barcode;
+      }
+    }
+  });
+  const rows = [];
+  for (const [k, a] of snap()){
+    const b = before.get(k);
+    if (b && (b.sku !== a.sku || b.barcode !== a.barcode)) rows.push({'Product':a.p.name, 'Colour':a.v.colour, 'Size':sizeLabel(a.v.size), 'Qty':a.v.qty, 'Old SKU':b.base, 'New SKU':a.sku, 'Old barcode':b.barcode, 'New barcode':a.barcode, 'Barcode changed':b.barcode === a.barcode ? 'No' : 'Yes'});
+  }
+  for (const p of state.products) await saveProduct(p);
+  if (rows.length) saveSheet(rows, 'Changed codes', 'FashionKiller_Changed_Codes');
+  renderAll(); renderRegister();
+  showToast(rows.length ? `✓ Fixed. ${rows.length} label${rows.length>1?'s':''} to reprint` : '✓ Nothing needed changing');
+}
+function saveSheet(rows, sheet, file){
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), sheet);
+  saveAs(new Blob([XLSX.write(wb, {bookType:'xlsx', type:'array'})], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), `${file}_${new Date().toISOString().slice(0,10)}.xlsx`);
+}
+function exportRegister(){
+  if (!register.length) return showToast('The register is empty');
+  saveSheet(register.map(e => ({'SKU':e.sku, 'Barcode':e.barcode, 'Product':ownerOf(e), 'Colour':e.colour, 'Size':e.size && sizeLabel(e.size), 'Added':e.at, 'Status':regStatus(e)})), 'Register', 'FashionKiller_Code_Register');
+}
+const sheetCol = (row, ...names) => { const k = Object.keys(row).find(k => names.includes(k.toLowerCase().replace(/[_\s]+/g,' ').trim())); return k ? String(row[k] ?? '').trim() : ''; };
+// Codes on labels made outside the app: reserved so they are never issued again
+async function addOldCodes(file){
+  if (!file) return;
+  let rows;
+  try {
+    const wb = XLSX.read(await file.arrayBuffer(), {type:'array'});
+    rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {defval:''});
+  } catch(e){ return showToast('That file could not be read'); }
+  let added = 0;
+  await withRegister(reg => {
+    const at = new Date().toISOString().slice(0,10);
+    for (const r of rows){
+      const e = {old:true, pid:'', name:sheetCol(r,'product name','name of product','name','title'), sku:sheetCol(r,'sku','stock code','code','product code').toUpperCase(), barcode:sheetCol(r,'barcode','barcode number','ean','ean 13').replace(/\D/g,''), colour:sheetCol(r,'colour','color'), size:sheetCol(r,'size'), at};
+      if (!e.sku && !e.barcode) continue;
+      // The same item already in the app or register is not a duplicate
+      const same = x => String(ownerOf(x)).toLowerCase() === e.name.toLowerCase() && String(x.size).toLowerCase() === e.size.toLowerCase() && String(x.colour||'').toLowerCase() === e.colour.toLowerCase();
+      if (reg.some(x => (e.barcode ? x.barcode === e.barcode : x.sku === e.sku) && same(x))) continue;
+      reg.push(e); added++;
+    }
+  });
+  renderRegister();
+  showToast(added ? `✓ ${added} old codes reserved` : 'No new codes found. The sheet needs a SKU or BARCODE column.');
+}
+
+// Rows for every export that lists individual items
+function variantRows(){
+  const rows = state.products.flatMap(p => stocked(p).map(v => ({...v, p})));
+  return {rows, skipped: state.products.filter(p => (p.name||p.code) && !stocked(p).length).length};
 }
 
 // ============ BARTENDER CSV EXPORT ============
 async function exportBarTender(){
   if (!state.products.length){ alert('No products to export'); return; }
+  await adoptProducts();
+  const { rows, skipped } = variantRows();
+  if (!rows.length){ alert('No quantities entered yet, so there are no labels to export.'); return; }
 
-  // Ensure every product has a barcodesBySize map with a unique EAN-13 per size
-  let generated = 0;
-  for (const p of state.products) {
-    if (!p.barcodesBySize) p.barcodesBySize = {};
-
-    // Collect all sizes for this product
-    const allSizes = [...new Set([
-      ...Object.keys(p.stockBySize||{}),
-      ...(p.sizes||[])
-    ])];
-    if (allSizes.length === 0) allSizes.push('ONE SIZE');
-
-    let changed = false;
-    for (const size of allSizes) {
-      if (!p.barcodesBySize[size] || !validateEAN13(p.barcodesBySize[size])) {
-        p.barcodesBySize[size] = generateEAN13();
-        changed = true;
-        generated++;
-      }
-    }
-    // Also ensure product-level barcode exists (for display in card)
-    if (!p.barcode || !validateEAN13(p.barcode)) {
-      p.barcode = p.barcodesBySize[allSizes[0]];
-      changed = true;
-    }
-    if (changed) await saveProduct(p);
-  }
-  if (generated > 0) showToast(`Generated ${generated} size barcodes`);
-
-  // Build rows — one per size
+  // One row per colour and size. COLOUR is last so existing BarTender templates keep their columns.
   // BOM (UTF-8 BOM) makes Excel open CSV correctly without scientific notation for long numbers
   const BOM = '\uFEFF';
-  const rowsArr = [['SKU','PRODUCT_NAME','SIZE','RETAIL_PRICE','BARCODE','QTY']];
-
-  for (const p of state.products) {
-    const price = parseFloat(p.retailPrice)||0;
-    const priceVal = price > 0 ? Math.round(price) : '';
-
-    // Get sizes with stock qty > 0, fallback to p.sizes, fallback to ONE SIZE
-    const sizedStock = Object.entries(p.stockBySize||{})
-      .filter(([,q]) => parseInt(q) > 0);
-
-    if (sizedStock.length > 0) {
-      for (const [size, qty] of sizedStock) {
-        const bc = (p.barcodesBySize||{})[size] || p.barcode || '';
-        rowsArr.push([p.code||'', p.name||'', size, priceVal, bc, parseInt(qty)||1]);
-      }
-    } else if ((p.sizes||[]).length > 0) {
-      for (const size of p.sizes) {
-        const bc = (p.barcodesBySize||{})[size] || p.barcode || '';
-        rowsArr.push([p.code||'', p.name||'', size, priceVal, bc, 1]);
-      }
-    } else {
-      const bc = (p.barcodesBySize||{})['ONE SIZE'] || p.barcode || '';
-      rowsArr.push([p.code||'', p.name||'', 'ONE SIZE', priceVal, bc, 1]);
-    }
-  }
+  const rowsArr = [['SKU','PRODUCT_NAME','SIZE','RETAIL_PRICE','BARCODE','QTY','COLOUR']];
+  for (const v of rows) rowsArr.push([v.sku, v.p.name||'', sizeLabel(v.size), Math.round(parseFloat(v.p.retailPrice)||0) || '', v.barcode, v.qty, v.colour]);
 
   // CSV serialisation — wrap ALL fields in quotes to prevent Excel from
   // mangling barcodes as scientific notation or prices as dates
-  const csvLines = rowsArr.map(row =>
-    row.map(cell => `"${String(cell).replace(/"/g,'""')}"`).join(',')
-  );
-  const csv = BOM + csvLines.join('\r\n');
-
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  saveAs(blob, `FashionKiller_BarTender_${new Date().toISOString().slice(0,10)}.csv`);
-  showToast(`✓ BarTender CSV — ${rowsArr.length - 1} label rows ready`);
+  const csv = BOM + rowsArr.map(row => row.map(cell => `"${String(cell).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+  saveAs(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), `FashionKiller_BarTender_${new Date().toISOString().slice(0,10)}.csv`);
+  showToast(`✓ BarTender CSV: ${rows.length} label rows${skipped ? `. ${skipped} product${skipped>1?'s':''} without quantities left out` : ''}`);
 }
 
 // ============ EXCEL WITH BARCODE IMAGES EXPORT ============
@@ -3719,30 +4026,9 @@ async function exportExcelWithBarcodes(){
 
   showToast('⏳ Generating Excel with barcode images...');
 
-  // Ensure barcodes exist (same logic as BarTender export)
-  let generated = 0;
-  for (const p of state.products) {
-    if (!p.barcodesBySize) p.barcodesBySize = {};
-    const allSizes = [...new Set([
-      ...Object.keys(p.stockBySize||{}),
-      ...(p.sizes||[])
-    ])];
-    if (allSizes.length === 0) allSizes.push('ONE SIZE');
-    let changed = false;
-    for (const size of allSizes) {
-      if (!p.barcodesBySize[size] || !validateEAN13(p.barcodesBySize[size])) {
-        p.barcodesBySize[size] = generateEAN13();
-        changed = true;
-        generated++;
-      }
-    }
-    if (!p.barcode || !validateEAN13(p.barcode)) {
-      p.barcode = p.barcodesBySize[allSizes[0]];
-      changed = true;
-    }
-    if (changed) await saveProduct(p);
-  }
-  if (generated > 0) showToast(`Generated ${generated} size barcodes`);
+  await adoptProducts();
+  const { rows: labelRows } = variantRows();
+  if (!labelRows.length){ alert('No quantities entered yet, so there are no labels to export.'); return; }
 
   // Helper: render a barcode to a PNG base64 string using a hidden canvas
   function barcodeToPng(code, w, h){
@@ -3792,7 +4078,7 @@ async function exportExcelWithBarcodes(){
   const ws = wb.addWorksheet('Barcodes');
 
   // Header row
-  const headers = ['SKU','Product Name','Size','Retail Price','Barcode Number','Barcode Image','QTY'];
+  const headers = ['SKU','Product Name','Size','Retail Price','Barcode Number','Barcode Image','QTY','Colour'];
   const headerRow = ws.addRow(headers);
   headerRow.font = { bold:true, size:11, color:{argb:'FFFFFFFF'} };
   headerRow.fill = { type:'pattern', pattern:'solid', fgColor:{argb:'FFFF006E'} };
@@ -3807,39 +4093,21 @@ async function exportExcelWithBarcodes(){
   ws.getColumn(5).width = 18;  // Barcode Number
   ws.getColumn(6).width = 30;  // Barcode Image
   ws.getColumn(7).width = 8;   // QTY
+  ws.getColumn(8).width = 16;  // Colour
 
   // Build data rows
   let rowNum = 2;
-  for (const p of state.products) {
-    const price = parseFloat(p.retailPrice)||0;
-    const priceVal = price > 0 ? Math.round(price) : '';
-    const sizedStock = Object.entries(p.stockBySize||{}).filter(([,q]) => parseInt(q) > 0);
-
-    let sizeRows = [];
-    if (sizedStock.length > 0) {
-      for (const [size, qty] of sizedStock) {
-        const bc = (p.barcodesBySize||{})[size] || p.barcode || '';
-        sizeRows.push({ size, bc, qty: parseInt(qty)||1 });
-      }
-    } else if ((p.sizes||[]).length > 0) {
-      for (const size of p.sizes) {
-        const bc = (p.barcodesBySize||{})[size] || p.barcode || '';
-        sizeRows.push({ size, bc, qty: 1 });
-      }
-    } else {
-      const bc = (p.barcodesBySize||{})['ONE SIZE'] || p.barcode || '';
-      sizeRows.push({ size: 'ONE SIZE', bc, qty: 1 });
-    }
-
-    for (const sr of sizeRows) {
+  {
+    for (const sr of labelRows) {
       const row = ws.addRow([
-        p.code||'',
-        p.name||'',
-        sr.size,
-        priceVal,
-        sr.bc,  // barcode number as text
-        '',     // placeholder for image
-        sr.qty
+        sr.sku,
+        sr.p.name||'',
+        sizeLabel(sr.size),
+        Math.round(parseFloat(sr.p.retailPrice)||0) || '',
+        sr.barcode,  // barcode number as text
+        '',          // placeholder for image
+        sr.qty,
+        sr.colour
       ]);
 
       // Format barcode number column as text so Excel doesn't mangle it
@@ -3847,8 +4115,8 @@ async function exportExcelWithBarcodes(){
       row.height = 55; // tall enough for barcode image
 
       // Render barcode image and embed it
-      if (sr.bc && validateEAN13(sr.bc)) {
-        const imgData = await barcodeToPng(sr.bc);
+      if (validateEAN13(sr.barcode)) {
+        const imgData = await barcodeToPng(sr.barcode);
         if (imgData) {
           const imgId = wb.addImage({
             base64: imgData.base64,
@@ -3866,7 +4134,7 @@ async function exportExcelWithBarcodes(){
   }
 
   // Auto-filter on headers
-  ws.autoFilter = { from:'A1', to: `G${rowNum-1}` };
+  ws.autoFilter = { from:'A1', to: `H${rowNum-1}` };
 
   // Freeze header row
   ws.views = [{ state:'frozen', ySplit:1 }];
@@ -3933,10 +4201,11 @@ async function runXlsxImport(){
   }
 
   let imported = 0, skipped = 0;
-  const existingCodes = new Set(state.products.map(p => p.code).filter(Boolean));
+  await adoptProducts();
+  const existingCodes = new Set([...state.products.map(p => p.code), ...register.map(e => e.sku)].filter(Boolean).map(c => c.toUpperCase()));
 
   for (const row of xlsxImportData) {
-    const code = findCol(row, 'sku', 'stock code', 'code', 'product code', 'item code');
+    const code = findCol(row, 'sku', 'stock code', 'code', 'product code', 'item code').toUpperCase();
     const name = findCol(row, 'name of product', 'product name', 'name', 'item name', 'title');
     if (!name && !code) { skipped++; continue; }
     if (code && existingCodes.has(code)) { skipped++; continue; } // skip duplicates
@@ -3967,7 +4236,7 @@ async function runXlsxImport(){
     }
 
     const p = newProduct({
-      code: code || `FK-IMP-${Date.now()}-${imported}`,
+      code,
       name,
       shortDescription: shortDesc,
       retailPrice: retail ? String(retail) : '',
@@ -3975,12 +4244,15 @@ async function runXlsxImport(){
       colours: colour ? colour.split(/[,;]/).map(c=>c.trim()).filter(Boolean) : [],
       sizes,
       stockBySize,
+      variants: null,   // built from the sizes and quantities below
+      offered: null,
       supplierName: supplier,
-      barcode: generateEAN13(),
     });
+    migrateProduct(p);
 
     state.products.push(p);
     if (code) existingCodes.add(code);
+    await issueCodes(p, true);
     await saveProduct(p);
     imported++;
   }
