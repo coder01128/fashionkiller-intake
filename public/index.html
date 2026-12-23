@@ -349,7 +349,7 @@
         <button class="btn btn-ghost" style="width:100%;text-align:left;border:none;padding:10px 12px;display:block" onclick="exportFKStockList();closeExportMenu()">📋 FK Stock List (Dommie's format + images)</button>
         <button class="btn btn-ghost" style="width:100%;text-align:left;border:none;padding:10px 12px;display:block" onclick="exportData();closeExportMenu()">📊 Detailed XLSX + images zip</button>
         <button class="btn btn-ghost" style="width:100%;text-align:left;border:none;padding:10px 12px;display:block" onclick="exportWooCommerce();closeExportMenu()">🛒 WooCommerce CSV (for website lady)</button>
-        <button class="btn btn-ghost" style="width:100%;text-align:left;border:none;padding:10px 12px;display:block" onclick="exportBarTender();closeExportMenu()">📦 BarTender Label CSV</button>
+        <button class="btn btn-ghost" style="width:100%;text-align:left;border:none;padding:10px 12px;display:block" onclick="exportBarcodeAuto();closeExportMenu()">📦 BarcodeAuto Labels</button>
         <button class="btn btn-ghost" style="width:100%;text-align:left;border:none;padding:10px 12px;display:block" onclick="exportExcelWithBarcodes();closeExportMenu()">🏷️ Excel with Barcode Images</button>
         <button class="btn btn-ghost" style="width:100%;text-align:left;border:none;padding:10px 12px;display:block" onclick="exportBackup();closeExportMenu()">💾 Full Backup (restorable)</button>
         <div style="border-top:1px solid var(--border);margin:4px 0"></div>
@@ -4000,24 +4000,20 @@ function variantRows(){
   return {rows, skipped: state.products.filter(p => (p.name||p.code) && !stocked(p).length).length};
 }
 
-// ============ BARTENDER CSV EXPORT ============
-async function exportBarTender(){
+// ============ BARCODEAUTO LABEL EXPORT ============
+async function exportBarcodeAuto(){
   if (!state.products.length){ alert('No products to export'); return; }
   await adoptProducts();
   const { rows, skipped } = variantRows();
   if (!rows.length){ alert('No quantities entered yet, so there are no labels to export.'); return; }
 
-  // One row per colour and size. COLOUR is last so existing BarTender templates keep their columns.
-  // BOM (UTF-8 BOM) makes Excel open CSV correctly without scientific notation for long numbers
-  const BOM = '\uFEFF';
-  const rowsArr = [['SKU','PRODUCT_NAME','SIZE','RETAIL_PRICE','BARCODE','QTY','COLOUR']];
-  for (const v of rows) rowsArr.push([v.sku, v.p.name||'', sizeLabel(v.size), Math.round(parseFloat(v.p.retailPrice)||0) || '', v.barcode, v.qty, v.colour]);
-
-  // CSV serialisation — wrap ALL fields in quotes to prevent Excel from
-  // mangling barcodes as scientific notation or prices as dates
-  const csv = BOM + rowsArr.map(row => row.map(cell => `"${String(cell).replace(/"/g,'""')}"`).join(',')).join('\r\n');
-  saveAs(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), `FashionKiller_BarTender_${new Date().toISOString().slice(0,10)}.csv`);
-  showToast(`✓ BarTender CSV: ${rows.length} label rows${skipped ? `. ${skipped} product${skipped>1?'s':''} without quantities left out` : ''}`);
+  // One row per colour and size. Barcodes are text cells, so opening and saving in Excel can't turn them into 2.0E+12.
+  // BarcodeAuto finds BARCODE and QTY by name: keep those headers.
+  saveSheet(rows.map(v => ({
+    'SKU': v.sku, 'PRODUCT_NAME': v.p.name||'', 'COLOUR': v.colour, 'SIZE': sizeLabel(v.size),
+    'RETAIL_PRICE': Math.round(parseFloat(v.p.retailPrice)||0) || '', 'BARCODE': v.barcode, 'QTY': v.qty
+  })), 'Labels', 'FashionKiller_BarcodeAuto_Labels');
+  showToast(`✓ BarcodeAuto file: ${rows.length} rows${skipped ? `. ${skipped} product${skipped>1?'s':''} without quantities left out` : ''}`);
 }
 
 // ============ EXCEL WITH BARCODE IMAGES EXPORT ============
