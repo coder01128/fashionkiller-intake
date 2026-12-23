@@ -1646,6 +1646,7 @@ function saveSettings(){
 async function exportFKStockList(){
   if (!state.products.length){ alert('No products to export'); return; }
   showToast('Building FK Stock List... this may take a minute');
+  await adoptProducts();
 
   const wb = new ExcelJS.Workbook();
   wb.creator = 'FashionKiller Intake';
@@ -1669,16 +1670,17 @@ async function exportFKStockList(){
   }
 
   ws.columns = [
-    { header: 'STOCK CODE / SKU', key: 'sku', width: 16 },
+    { header: 'STOCK CODE / SKU', key: 'sku', width: 22 },
     ...imgCols,
     { header: 'PRODUCT NAME', key: 'name', width: 32 },
     { header: 'SHORT DESCRIPTION', key: 'shortDesc', width: 34 },
     { header: 'FULL DESCRIPTION', key: 'fullDesc', width: 50 },
     { header: 'CATEGORY', key: 'category', width: 22 },
-    { header: 'SIZES', key: 'sizes', width: 22 },
-    { header: 'COLOUR', key: 'colour', width: 18 },
+    { header: 'COLOUR', key: 'colour', width: 16 },
+    { header: 'SIZE', key: 'size', width: 10 },
     { header: 'QUANTITY', key: 'qty', width: 12 },
     { header: 'RETAIL PRICE', key: 'price', width: 16 },
+    { header: 'BARCODE', key: 'barcode', width: 18 },
     { header: 'PRODUCT DETAILS', key: 'specs', width: 40 },
     { header: 'SEO KEYWORDS', key: 'keywords', width: 40 },
   ];
@@ -1690,16 +1692,10 @@ async function exportFKStockList(){
   headerRow.height = 28;
   headerRow.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
 
-  // Add product rows
+  // One row per colour and size, each with its own SKU, quantity and barcode
+  let rowNum = 1;
   for (let i = 0; i < state.products.length; i++) {
     const p = state.products[i];
-    const rowNum = i + 2;
-
-    // Build sizes string: "1 x S, 2 x M"
-    const sizesStr = stocked(p).map(v => `${v.qty} x ${[v.colour, sizeLabel(v.size)].filter(Boolean).join(' ')}`).join(', ') || p.sizes.join(', ');
-
-    // Total quantity
-    const totalQty = calcTotalStock(p);
 
     // Build specs string: "Material: Cotton\nFit: Slim\nStyle: Casual"
     const specLabels = {material:'Material', fit:'Fit', style:'Style', season:'Season', sleeve_length:'Sleeve', collar:'Collar', pattern_type:'Pattern', length_category:'Length', feature:'Feature'};
@@ -1710,53 +1706,46 @@ async function exportFKStockList(){
     // Add care instructions if present
     const fullSpecs = [specsStr, p.careInstructions ? `Care: ${p.careInstructions}` : ''].filter(Boolean).join('\n');
 
-    // Build dynamic image cell placeholders
-    const imgCellData = {};
-    for (let n = 1; n <= maxImgs; n++) imgCellData['img' + n] = '';
-
-    const row = ws.addRow({
-      sku: p.code,
-      ...imgCellData,
-      name: p.name,
-      shortDesc: p.shortDescription || '',
-      fullDesc: p.description || '',
-      category: p.category || '',
-      sizes: sizesStr,
-      colour: p.colours.join(', '),
-      qty: totalQty || '',
-      price: parseFloat(p.retailPrice) || null,
-      specs: fullSpecs,
-      keywords: p.keywords || '',
-    });
-
-    // Currency format for price
-    row.getCell('price').numFmt = '#,##0.00';
-
-    // Set row height to fit images nicely
-    row.height = 110;
-    row.alignment = { vertical: 'top', wrapText: true };
-
-    // Embed product images — one per cell, dynamic columns starting at index 1
-    const imgIds = allProductImgs[i];
-    const imgSize = 80;
-    row.height = 70;
-
-    for (let imgIdx = 0; imgIdx < imgIds.length; imgIdx++) {
+    // Each photo is stored once in the file, however many rows show it
+    const photos = [];
+    for (const id of allProductImgs[i]) {
       try {
-        const dataUrl = await loadImage(imgIds[imgIdx]);
-        if (dataUrl) {
-          const b64 = dataUrl.split(',')[1];
-          const excelImgId = wb.addImage({ base64: b64, extension: 'jpeg' });
-          // Column index: 1 = first IMG column, 2 = second, etc.
-          ws.addImage(excelImgId, {
-            tl: { col: 1 + imgIdx + 0.05, row: rowNum - 1 + 0.05 },
-            ext: { width: imgSize, height: imgSize }
-          });
-        }
+        const dataUrl = await loadImage(id);
+        if (dataUrl) photos.push(wb.addImage({ base64: dataUrl.split(',')[1], extension: 'jpeg' }));
       } catch (e) { console.warn('Image embed failed:', p.code, e); }
     }
+
+    // A product with no quantities yet still gets one row
+    const items = stocked(p).length ? stocked(p) : [{ sku: p.code, colour: '', size: '', qty: '', barcode: '' }];
+    items.forEach((v, n) => {
+      rowNum++;
+      const row = ws.addRow({
+        sku: v.sku,
+        name: p.name,
+        shortDesc: p.shortDescription || '',
+        fullDesc: p.description || '',
+        category: p.category || '',
+        colour: v.colour,
+        size: v.size && sizeLabel(v.size),
+        qty: v.qty,
+        price: parseFloat(p.retailPrice) || null,
+        barcode: v.barcode,
+        specs: fullSpecs,
+        keywords: p.keywords || '',
+      });
+      row.getCell('price').numFmt = '#,##0.00';
+      row.getCell('barcode').numFmt = '@';
+      row.height = 70;
+      row.alignment = { vertical: 'top', wrapText: true };
+      // The main photo is on every row, the rest on the product's first row
+      (n ? photos.slice(0, 1) : photos).forEach((img, c) => ws.addImage(img, {
+        tl: { col: 1 + c + 0.05, row: rowNum - 1 + 0.05 },
+        ext: { width: 80, height: 80 }
+      }));
+    });
   }
 
+  ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: rowNum, column: ws.columns.length } };
   // Freeze header row
   ws.views = [{ state: 'frozen', ySplit: 1 }];
 
@@ -1805,14 +1794,6 @@ async function exportFKStockList(){
     }
   }
   wsSizing.views = [{ state: 'frozen', ySplit: 1 }];
-
-  // ============ THIRD WORKSHEET: one row per colour and size ============
-  const wsVar = wb.addWorksheet('Variants');
-  wsVar.columns = [['SKU',22],['PRODUCT NAME',40],['COLOUR',16],['SIZE',10],['QTY',8],['PRICE',12],['BARCODE',18]].map(([header,width]) => ({header, key:header, width}));
-  wsVar.getRow(1).font = { bold: true, size: 11 };
-  for (const v of variantRows().rows) wsVar.addRow({'SKU':v.sku, 'PRODUCT NAME':v.p.name, 'COLOUR':v.colour, 'SIZE':sizeLabel(v.size), 'QTY':v.qty, 'PRICE':parseFloat(v.p.retailPrice)||null, 'BARCODE':v.barcode});
-  wsVar.getColumn(7).numFmt = '@';
-  wsVar.views = [{ state: 'frozen', ySplit: 1 }];
 
   // Save
   const buf = await wb.xlsx.writeBuffer();
