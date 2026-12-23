@@ -1614,6 +1614,11 @@ function openSettings(){
       <input type="password" id="setApiKey" value="${escapeAttr(state.settings.apiKey||'')}" placeholder="sk-ant-...">
       <div class="help">Get one at console.anthropic.com. Stored only in this browser. Required for Smart Import.</div>
     </div>
+    <div class="field" style="margin-bottom:12px">
+      <label>Usage log</label>
+      <label style="display:flex;gap:8px;align-items:center;font-size:14px;text-transform:none;letter-spacing:0;color:var(--text)"><input type="checkbox" id="setTrack" style="width:auto" ${trackingOff()?'':'checked'}> Log the time and cost of each AI run</label>
+      <div class="help">Sends the seconds, tokens and cost to PostHog. Never products, photos or prices.</div>
+    </div>
     <div style="border-top:1px solid var(--border);padding-top:14px;margin-top:14px">
       <label style="display:block;margin-bottom:8px">🏷 Barcodes</label>
       <button class="btn" onclick="this.closest('.modal-bg').remove();openRegister()">Open SKU & barcode register</button>
@@ -1636,6 +1641,7 @@ function saveSettings(){
   state.settings.defaultDutyMultiplier = parseFloat(document.getElementById('setDefaultDuty').value)||1.34;
   state.settings.targetMarginPct = parseFloat(document.getElementById('setMargin').value)||60;
   state.settings.apiKey = document.getElementById('setApiKey').value.trim();
+  setTrackingOff(!document.getElementById('setTrack').checked);
   saveMeta();
   document.querySelector('.modal-bg')?.remove();
   renderAll();
@@ -2374,6 +2380,7 @@ async function runPageImport(btn){
   const say = t => { btn.innerHTML = `<span class="spinner"></span> ${t}`; };
   btn.disabled = true;
   document.getElementById('siResult').innerHTML = '';
+  const run = startRun('screenshot');
   try {
     say('Finding photo, chart and specs...');
     const slices = siSlices(pg), content = [];
@@ -2393,6 +2400,7 @@ async function runPageImport(btn){
     const el = document.getElementById('siResult');
     if (el && siPage === pg) el.innerHTML = `<div style="color:#f87171;padding:10px">Extraction failed: ${escapeHtml(e.message)}</div>`;
   } finally {
+    endRun(run);
     btn.disabled = false;
     btn.textContent = 'Extract with AI';
   }
@@ -2698,6 +2706,7 @@ async function importFromExtension(d){
 
   if (siPage !== pg) return;
   say(pg.crops.chart ? 'Writing copy...' : 'Writing copy and finding the sizing chart...');
+  const run = startRun('extension');
   try {
     const content = [{type:'text', text: `Name: ${d.name}\nColours: ${d.colours.join(', ')}\nSpecs:\n${d.specs.map(s => s.join(': ')).join('\n')}`}];
     if (!pg.crops.chart) desc.slice(0, 20).forEach((i,n) => content.push({type:'text', text:`Image ${n+1}:`}, siImg(extJpeg(i.img, 560, 0.85))));
@@ -2707,6 +2716,7 @@ async function importFromExtension(d){
     const c = pg.desc[(ai.chart_image|0) - 1];
     if (c && !pg.crops.chart) await extSetChart(pg, c);
   } catch(e){ pg.warn.push(`The AI step failed, so marketing copy ${pg.crops.chart ? 'is' : 'and the sizing chart are'} missing: ${e.message}`); }
+  finally { endRun(run); }
   if (siPage === pg) showSiPage();
 }
 
@@ -3098,7 +3108,51 @@ async function toggleReviewed(){
 // ============ EXTRACTION ============
 const AI_MODEL = 'claude-sonnet-5';
 
+// USD per million tokens
+const AI_PRICES = {'claude-sonnet-5': {input:2, output:10}};
+
+/* Time and cost of each AI run, sent to PostHog (EU, same project as the other apps).
+   One "run" is one Smart Import, one page sent by the extension, or one click on an Extract button.
+   Only the numbers in endRun are sent. Never add product names, images, prices, suppliers, codes or error text.
+   ?notrack=on switches it off in this browser, ?notrack=off switches it back on. */
+const TRACK_TOKEN = 'phc_nKR6YxCiwo6G5Zm9WhxSK7VijbMQgs6AfjgnM6xXUKL8'; // public project token, safe in page code
+const TRACK_VISIT = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,'0')).join(''); // new on every page load, not tied to a person
+const trackingOff = () => { try { return localStorage.getItem('fkIntake_trackingOff') === '1'; } catch(e){ return false; } };
+function setTrackingOff(off){ try { off ? localStorage.setItem('fkIntake_trackingOff','1') : localStorage.removeItem('fkIntake_trackingOff'); } catch(e){} }
+{ const q = new URLSearchParams(location.search).get('notrack'); if (q === 'on' || q === 'off') setTrackingOff(q === 'on'); }
+
+let aiRun = null;
+function startRun(source){
+  if (aiRun) return null; // already inside a run
+  return aiRun = {source, t0: performance.now(), calls:0, failed:0, input:0, output:0};
+}
+function endRun(run){
+  if (!run) return;
+  if (aiRun === run) aiRun = null;
+  if (!run.calls || trackingOff()) return;
+  const price = AI_PRICES[AI_MODEL], sec = t => Math.round(t/100)/10;
+  fetch('https://eu.i.posthog.com/i/v0/e/', {
+    method:'POST', keepalive:true, headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({api_key:TRACK_TOKEN, event:'run_completed', distinct_id:TRACK_VISIT, properties:{
+      $process_person_profile:false,
+      app:'fk-intake',
+      opened_in: location.protocol === 'file:' ? 'local file' : location.hostname === 'fashionkiller-intake.vercel.app' ? 'live site' : 'preview',
+      source: run.source, model: AI_MODEL, seconds: sec(performance.now() - run.t0),
+      ai_calls: run.calls, failed_count: run.failed, input_tokens: run.input, output_tokens: run.output,
+      // Left out when nothing was billed, so failed runs don't pull the average down
+      ...(run.input && price ? {cost_usd: Number(((run.input*price.input + run.output*price.output)/1e6).toFixed(6))} : {})
+    }})
+  }).catch(() => {}); // offline or ad blocker: the app carries on
+}
+
 async function callClaude(messages, maxTokens=4096){
+  const own = startRun('single read'), run = aiRun;
+  run.calls++;
+  try { return await askClaude(messages, maxTokens, run); }
+  catch(e){ run.failed++; throw e; }
+  finally { endRun(own); }
+}
+async function askClaude(messages, maxTokens, run){
   if (!state.settings.apiKey){
     throw new Error('No API key. Open ⚙ Settings and paste your Anthropic API key.');
   }
@@ -3115,6 +3169,9 @@ async function callClaude(messages, maxTokens=4096){
   });
   if (!r.ok) throw new Error(`API ${r.status}: ${(await r.text()).slice(0,200)}`);
   const data = await r.json();
+  const u = data.usage || {}; // counted before the checks below, because a cut-off reply is still billed
+  run.input += (u.input_tokens||0) + (u.cache_creation_input_tokens||0) + (u.cache_read_input_tokens||0);
+  run.output += u.output_tokens||0;
   if (data.stop_reason === 'max_tokens') throw new Error('The AI reply was cut off. Try a smaller screenshot.');
   if (data.stop_reason === 'refusal') throw new Error('The AI declined to read this image.');
   const text = data.content.filter(c=>c.type==='text').map(c=>c.text).join('').replace(/```json|```/g,'').trim();
@@ -3249,7 +3306,9 @@ async function runPipeline(){
   const slots = [1,2,3].filter(n => (p['slot'+n+'ImageIds']||[]).length && !(n === 1 && p.slot1FromPage));
   if (!slots.length) return;
   showToast(`Extracting ${slots.length} slot${slots.length>1?'s':''} in parallel...`);
-  await Promise.all(slots.map(n => extractSlot(n)));
+  const run = startRun('three panels');
+  try { await Promise.all(slots.map(n => extractSlot(n))); }
+  finally { endRun(run); }
   // Auto-open manual override so user can review
   p.manualOverrideOpen = true;
   await saveProduct(p);
