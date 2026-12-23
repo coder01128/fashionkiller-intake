@@ -129,6 +129,12 @@
   .si-crop-info b{color:var(--text);font-weight:600}
   .si-crop .btn{font-size:13px}
   .si-warn{color:var(--warn)}
+  .si-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;font-size:13px}
+  .si-pick{position:relative;height:110px;padding:0;background:var(--bg);border:2px solid var(--border);border-radius:6px;overflow:hidden;cursor:pointer;display:block}
+  .si-pick:hover{border-color:var(--pink)}
+  .si-pick:has(input:checked){border-color:var(--good)}
+  .si-pick img{width:100%;height:100%;object-fit:contain;display:block}
+  .si-pick input{position:absolute;top:6px;left:6px;width:18px;height:18px;cursor:pointer}
   .si-adjust{padding:0;overflow:hidden;display:flex;flex-direction:column;height:calc(100vh - 40px)}
   .si-adjust-bar{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--border);font-size:14px}
   .si-adjust-bar span:first-child{flex:1}
@@ -1511,6 +1517,13 @@ function attachDrop(elId, handler){
 let activeSlotForPaste = null;
 
 document.addEventListener('paste', e=>{
+  const pasted = e.clipboardData?.getData('text/plain') || '';
+  if (pasted.startsWith('{') && pasted.includes('"fkIntake":')) {
+    const d = parseExtPayload(pasted);
+    e.preventDefault();
+    if (d) importFromExtension(d); else showToast('That copy is incomplete. Click the extension again.');
+    return;
+  }
   const items = e.clipboardData?.items;
   if (!items) return;
   const files = [];
@@ -1519,6 +1532,7 @@ document.addEventListener('paste', e=>{
   }
   if (!files.length) return;
   // Smart Import open: the image belongs to the modal, not the product behind it
+  if (siPage?.ext) return;
   if (document.getElementById('siDrop')) {
     // On the text tab, a clipboard that also carries text is a normal text paste
     const onTextTab = document.getElementById('siText').classList.contains('active');
@@ -2497,8 +2511,8 @@ function siCrop(pg, box){
 const siImg = url => ({type:'image', source:{type:'base64', media_type:'image/jpeg', data:url.split(',')[1]}});
 
 // Read the sizing chart or specs from its crop, using the same prompt as the slot
-async function siReadCrop(crop, slot){
-  try { crop.result = await callClaude([{role:'user', content:[siImg(crop.url), {type:'text', text:SLOT_PROMPTS[slot]}]}]); }
+async function siReadCrop(crop, slot, extra=''){
+  try { crop.result = await callClaude([{role:'user', content:[siImg(crop.url), {type:'text', text:SLOT_PROMPTS[slot]+extra}]}]); }
   catch(e){ crop.error = e.message; }
 }
 
@@ -2532,7 +2546,7 @@ async function runPageImport(btn){
 }
 
 function siCropSummary(k, c){
-  if (!c) return '<span class="si-warn">Not found on this screenshot</span>';
+  if (!c) return `<span class="si-warn">${siPage?.ext ? 'Not found on this page' : 'Not found on this screenshot'}</span>`;
   if (c.error) return `<span class="si-warn">Cropped, but could not be read: ${escapeHtml(c.error.slice(0,120))}</span>`;
   if (k === 'photo') return `${c.box[2]-c.box[0]} × ${c.box[3]-c.box[1]} px`;
   if (k === 'chart'){
@@ -2544,26 +2558,33 @@ function siCropSummary(k, c){
 }
 
 function siPageFields(ex){
-  return [['name','Name'],['shortDescription','Short Desc'],['category','Category'],['tags','Tags'],['keywords','Keywords'],['colours','Colours'],['costPrice','Price']]
+  return [['name','Name'],['shortDescription','Short Desc'],['category','Category'],['tags','Tags'],['keywords','Keywords'],['colours','Colours'],['costPrice','Price'],['supplierName','Supplier']]
     .map(([k,label]) => ({k, label, val: k==='costPrice' ? ex.price : ex[k]}))
     .filter(f => Array.isArray(f.val) ? f.val.length : (f.val != null && f.val !== ''));
 }
 
-function showSiPage(){
-  const el = document.getElementById('siResult'), p = active(), pg = siPage;
+function showSiPage(keepTicks){
+  const el = document.getElementById('siResult'), pg = siPage;
+  const p = pg?.isNew ? newProduct() : active();
   if (!el || !p || !pg?.crops) return;
+  const off = keepTicks ? [...el.querySelectorAll('input[type=checkbox]')].filter(c => !c.checked && !c.disabled).map(c => c.id) : [];
   const txt = v => escapeHtml(Array.isArray(v) ? v.join(', ') : String(v ?? ''));
   el.innerHTML = `
-    <div class="si-head">Check the crops, then apply</div>
+    <div class="si-head">${pg.ext ? 'Check it, then apply' : 'Check the crops, then apply'}</div>
+    ${pg.ext ? `<div style="font-size:13px;margin-bottom:10px">${pg.isNew ? 'This will be added as a new product.' : 'This will fill the product you have open.'}</div>` : ''}
+    ${(pg.warn||[]).map(w => `<div class="si-warn" style="font-size:13px;margin-bottom:10px">${escapeHtml(w)}</div>`).join('')}
     <div class="si-crops">${SI_REGIONS.map(r => {
       const c = pg.crops[r.k];
       return `<div class="si-crop">
         <label class="si-crop-title"><input type="checkbox" id="si-crop-${r.k}" ${c ? 'checked' : 'disabled'}> ${r.slot}. ${r.label}</label>
         <div class="si-crop-img">${c ? `<img src="${c.url}" alt="${r.label}">` : ''}</div>
         <div class="si-crop-info">${siCropSummary(r.k, c)}</div>
-        <button class="btn" onclick="siAdjust('${r.k}')">${c ? 'Adjust crop' : 'Mark it myself'}</button>
+        ${!pg.ext ? `<button class="btn" onclick="siAdjust('${r.k}')">${c ? 'Adjust crop' : 'Mark it myself'}</button>`
+          : r.k !== 'specs' ? `<button class="btn" onclick="extPick('${r.k}')">Choose another image</button>` : ''}
       </div>`; }).join('')}</div>
-    ${pg.extra.length ? `<label class="si-crop-title"><input type="checkbox" id="si-extra" checked> Add ${pg.extra.length} more photo${pg.extra.length>1?'s':''} to the gallery</label>
+    ${pg.ext && pg.extra.length ? `<div style="font-size:13px;margin-bottom:8px">Gallery: ticked photos are saved. The unticked ones come from the supplier's description.</div>
+      <div class="si-photos">${pg.extra.map((c,i) => `<label class="si-pick"><input type="checkbox" ${c.on ? 'checked' : ''} aria-label="Save photo ${i+1}" onchange="siPage.extra[${i}].on=this.checked"><img src="${c.url}" alt=""></label>`).join('')}</div>` : ''}
+    ${!pg.ext && pg.extra.length ? `<label class="si-crop-title"><input type="checkbox" id="si-extra" checked> Add ${pg.extra.length} more photo${pg.extra.length>1?'s':''} to the gallery</label>
       <div class="extracted-img-row">${pg.extra.map(c => `<img src="${c.url}" alt="" style="height:80px;border-radius:4px">`).join('')}</div>` : ''}
     <div style="margin-top:12px">${siPageFields(pg.ex).map(f => `
       <div class="extracted-row">
@@ -2572,18 +2593,20 @@ function showSiPage(){
         <div class="old-val">${txt(p[f.k]) || '(empty)'}</div>
         <div class="new-val">${txt(f.val)}${f.k==='costPrice' && pg.ex.currency ? ' '+txt(pg.ex.currency) : ''}</div>
       </div>`).join('')}</div>
-    <div class="modal-actions"><button class="btn btn-primary" id="siApplyBtn" onclick="applySiPage()">Apply to product</button></div>`;
+    <div class="modal-actions">${pg.ext ? `<button class="btn" onclick="siPage=null;this.closest('.modal-bg').remove()">Cancel</button>` : ''}<button class="btn btn-primary" id="siApplyBtn" onclick="applySiPage()">${pg.isNew ? 'Add product' : 'Apply to product'}</button></div>`;
+  off.forEach(id => { const c = id && document.getElementById(id); if (c) c.checked = false; });
 }
 
 async function applySiPage(){
-  const p = active(), pg = siPage;
+  const pg = siPage, p = pg?.isNew ? newProduct() : active();
   if (!p || !pg?.crops) return;
   const on = id => !!document.getElementById(id)?.checked;
   const fields = siPageFields(pg.ex).filter(f => on('si-'+f.k));
   const regions = SI_REGIONS.filter(r => pg.crops[r.k] && on('si-crop-'+r.k));
-  const extra = on('si-extra') ? pg.extra : [];
+  const extra = pg.ext ? pg.extra.filter(c => c.on) : on('si-extra') ? pg.extra : [];
   const url = (document.getElementById('siUrl2')?.value || pg.ex.supplier_url || '').trim();
   document.getElementById('siApplyBtn').disabled = true;
+  if (pg.isNew){ state.products.push(p); state.activeId = p.id; }
 
   for (const f of fields) p[f.k] = f.val;
   if (fields.some(f => f.k === 'costPrice') && pg.ex.currency) p.currency = pg.ex.currency;
@@ -2612,6 +2635,7 @@ async function applySiPage(){
   p.pageImportIds = [...new Set([...(p.pageImportIds||[]), ...added])].filter(id => live.has(id));
   p.manualOverrideOpen = true;
   await saveProduct(p);
+  if (pg.isNew) await saveMeta();
   document.getElementById('siDrop')?.closest('.modal-bg').remove();
   siPage = null;
   renderEditor();
@@ -2664,6 +2688,177 @@ function siAdjust(k){
     showSiPage();
     off.forEach(id => { if (id !== 'si-crop-'+k) { const c = document.getElementById(id); if (c) c.checked = false; } });
   };
+}
+
+// ============ PASTE FROM THE CHROME EXTENSION (extension/) ============
+const EXT_PROMPT = `You are preparing a product record for a South African fashion retailer. Below are details read from a supplier page, then numbered images from its description.
+Return ONLY valid JSON, no markdown. Schema:
+{
+  "shortDescription": "catchy 1-line description (~10 words)",
+  "keywords": "comma-separated SEO keywords for South African market",
+  "tags": "comma-separated tags",
+  "category": "best-fit category like 'Dresses' or 'Tops > Blouses'",
+  "chart_image": number of the image that contains the table of measurements per size, or null if none does
+}
+"How to measure" drawings without a table of numbers are not a sizing chart.`;
+
+// Supplier spec names → our fields. The first name that is present wins.
+const EXT_SPEC_MAP = {
+  material: ['Material','Fabric Type','Material Composition'], fit: ['Fit Type','Fit'], style: ['Style'], season: ['Season'],
+  sleeve_length: ['Sleeve Length(cm)','Sleeve Length','Sleeve Style'], collar: ['Neckline','Collar'], pattern_type: ['Pattern Type'],
+  length_category: ['Dresses Length','Length','Clothing Length','Skirts Length'], feature: ['Decoration','Feature'], care_instructions: ['Care Instructions','Washing Instructions'],
+};
+function extSpecs(list){
+  const by = new Map(list.map(([k,v]) => [k.toLowerCase(), v])), out = {};
+  for (const [field, names] of Object.entries(EXT_SPEC_MAP)){
+    const v = names.map(n => by.get(n.toLowerCase())).find(v => v && !/^(none|other)$/i.test(v));
+    if (v) out[field] = v.replace(/\s+,/g, ',');
+  }
+  return out;
+}
+
+// Only text and AliExpress image addresses are accepted from the clipboard
+function parseExtPayload(raw){
+  let d; try { d = JSON.parse(raw); } catch(e){ return null; }
+  if (d?.fkIntake !== 1 || typeof d.name !== 'string') return null;
+  const pairs = a => (Array.isArray(a) ? a : []).filter(s => Array.isArray(s) && s.length === 2 && s.every(x => typeof x === 'string'));
+  const strs = a => (Array.isArray(a) ? a : []).filter(x => typeof x === 'string');
+  const imgs = a => strs(a).filter(u => /^https:\/\/[\w.-]+\.(aliexpress-media|alicdn|aliexpress)\.com\/[^\s"'<>()]+$/.test(u)).slice(0, 30);
+  return { name: d.name, price: typeof d.price === 'number' ? d.price : null, currency: /^[A-Z]{3}$/.test(d.currency) ? d.currency : '',
+    colours: strs(d.colours), sizes: strs(d.sizes), photos: imgs(d.photos), description: imgs(d.description),
+    specs: pairs(d.specs),
+    measures: (Array.isArray(d.measures) ? d.measures : []).filter(m => Array.isArray(m) && typeof m[0] === 'string').map(m => [m[0], pairs(m[1])]),
+    url: /^https:\/\//.test(d.url) ? d.url : '', store: typeof d.store === 'string' ? d.store : '' };
+}
+
+async function extImage(src){
+  try {
+    const r = await fetch(src);
+    if (!r.ok) return null;
+    const bmp = await createImageBitmap(await r.blob());
+    return {src, img: bmp, w: bmp.width, h: bmp.height, url: extJpeg(bmp, 1568, 0.9)};
+  } catch(e){ console.warn('[Ext] Image failed:', src, e); return null; }
+}
+function extJpeg(img, max, q){
+  const s = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+  c.width = Math.round(img.width*s); c.height = Math.round(img.height*s);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', q);
+}
+const extCrop = i => ({box: [0, 0, i.w, i.h], url: i.url, src: i.src});
+
+// Text from the page is drawn as a table, so the slot and the exports still have an image
+function extTable(rows, widths, header){
+  const row = 34, c = document.createElement('canvas'), ctx = c.getContext('2d');
+  c.width = widths.reduce((a,b) => a+b, 0); c.height = rows.length*row + 1;
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.textBaseline = 'middle';
+  rows.forEach((cells, i) => {
+    let x = 0;
+    cells.forEach((v, n) => {
+      const strong = n === 0 || (header && i === 0);
+      if (strong){ ctx.fillStyle = '#f2f2f2'; ctx.fillRect(x, i*row, widths[n], row); }
+      ctx.fillStyle = '#111';
+      ctx.font = `${strong ? '600 ' : ''}16px Inter, sans-serif`;
+      ctx.fillText(String(v ?? ''), x + 14, i*row + row/2, widths[n] - 28);
+      x += widths[n];
+    });
+    ctx.fillStyle = '#ddd'; ctx.fillRect(0, (i+1)*row, c.width, 1);
+  });
+  return {box: [0, 0, c.width, c.height], url: c.toDataURL('image/jpeg', 0.92)};
+}
+const extSpecsCrop = list => ({...extTable(list, [300, 600]), result: extSpecs(list)});
+
+// Measurements given as text: [["S", [["Bust Size", '33.07"'], ...]], ...]. Inches are converted to cm.
+function extMeasures(list){
+  const rows = list.map(([size, pairs]) => {
+    const m = {};
+    for (const [name, value] of pairs){
+      const n = parseFloat(String(value).replace(',', '.'));
+      if (!isFinite(n)) continue;
+      let k = name.toLowerCase().replace(/\([^)]*\)/g, '').replace(/\b(size|cm|inch(es)?)\b/g, '').trim().replace(/[^a-z0-9]+/g, '_');
+      if (/^(skirt|dress|dresses|clothing|garment)_length$/.test(k)) k = 'length';
+      if (k && !(k in m)) m[k] = /"|″|inch/i.test(value + name) ? Math.round(n*25.4)/10 : n;
+    }
+    return {size, measurements: m};
+  }).filter(r => Object.keys(r.measurements).length);
+  if (!rows.length) return null;
+  const keys = [...new Set(rows.flatMap(r => Object.keys(r.measurements)))];
+  const img = extTable([['Size (cm)', ...keys.map(k => k.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()))], ...rows.map(r => [r.size, ...keys.map(k => r.measurements[k])])], [140, ...keys.map(() => 150)], true);
+  return {...img, result: {units: 'cm', rows}};
+}
+
+async function importFromExtension(d){
+  if (document.getElementById('app').style.display === 'none'){ showToast('Sign in or continue first, then paste again'); return; }
+  // Smart Import open: fill that product. Otherwise fill the open one if it is blank, or add a new one on Apply.
+  const chosen = !!document.getElementById('siDrop') && !siPage?.ext, p = active();
+  const blank = p && !p.name && !p.code && ![1,2,3].some(n => (p['slot'+n+'ImageIds']||[]).length) && !(p.galleryImageIds||[]).length;
+  document.querySelectorAll('.modal-bg').forEach(m => m.remove());
+  const m = document.createElement('div');
+  m.className = 'modal-bg';
+  m.innerHTML = `<div class="modal modal-lg" id="siDrop"><h3>✨ Import from supplier page</h3>
+    <div id="siResult"></div>
+    </div>`;
+  document.body.appendChild(m);
+  const pg = siPage = {ext: true, isNew: !(chosen && p) && !blank, warn: []};
+  const say = t => { const el = document.getElementById('siResult'); if (el && siPage === pg) el.innerHTML = `<div style="font-size:14px;padding:10px 0"><span class="spinner"></span> ${t}</div><div class="modal-actions"><button class="btn" onclick="siPage=null;this.closest('.modal-bg').remove()">Cancel</button></div>`; };
+
+  say(`Downloading ${d.photos.length + d.description.length} images...`);
+  const [photos, desc] = await Promise.all([d.photos, d.description].map(a => Promise.all(a.map(extImage)).then(r => r.filter(Boolean))));
+  const lost = d.photos.length + d.description.length - photos.length - desc.length;
+  if (lost) pg.warn.push(`${lost} image${lost>1?'s':''} could not be downloaded.`);
+  pg.desc = desc.map(extCrop);
+  pg.ex = {name: d.name, price: d.price, currency: d.currency, colours: d.colours, supplier_url: d.url, supplierName: d.store};
+  pg.sizes = d.sizes;
+  pg.crops = {photo: photos[0] && extCrop(photos[0]), chart: extMeasures(d.measures), specs: d.specs.length ? extSpecsCrop(d.specs) : null};
+  pg.extra = [...photos.slice(1).map(i => ({...extCrop(i), on: true})), ...desc.map(i => ({...extCrop(i), on: false}))];
+
+  if (siPage !== pg) return;
+  say(pg.crops.chart ? 'Writing copy...' : 'Writing copy and finding the sizing chart...');
+  try {
+    const content = [{type:'text', text: `Name: ${d.name}\nColours: ${d.colours.join(', ')}\nSpecs:\n${d.specs.map(s => s.join(': ')).join('\n')}`}];
+    if (!pg.crops.chart) desc.slice(0, 20).forEach((i,n) => content.push({type:'text', text:`Image ${n+1}:`}, siImg(extJpeg(i.img, 560, 0.85))));
+    content.push({type:'text', text: EXT_PROMPT});
+    const ai = await callClaude([{role:'user', content}]);
+    for (const k of ['shortDescription','keywords','tags','category']) if (ai[k]) pg.ex[k] = ai[k];
+    const c = pg.desc[(ai.chart_image|0) - 1];
+    if (c && !pg.crops.chart) await extSetChart(pg, c);
+  } catch(e){ pg.warn.push(`The AI step failed, so marketing copy ${pg.crops.chart ? 'is' : 'and the sizing chart are'} missing: ${e.message}`); }
+  if (siPage === pg) showSiPage();
+}
+
+async function extSetChart(pg, crop){
+  pg.crops.chart = {box: crop.box, url: crop.url, src: crop.src};
+  await siReadCrop(pg.crops.chart, 2, pg.sizes.length ? `\nThe product page offers these sizes, in order: ${pg.sizes.join(', ')}. Use them to resolve a size label that is illegible in the image.` : '');
+}
+
+// Swap the main photo or sizing chart for another image from the page
+function extPick(k){
+  const pg = siPage;
+  const list = k === 'chart' ? [...pg.desc] : [pg.crops.photo, ...pg.extra].filter(Boolean);
+  const m = document.createElement('div');
+  m.className = 'modal-bg';
+  m.innerHTML = `<div class="modal modal-lg"><h3>Choose the ${k === 'chart' ? 'sizing chart' : 'product image'}</h3>
+    <div class="si-photos">${list.map((c,i) => `<button class="si-pick" data-i="${i}" aria-label="Image ${i+1}"><img src="${c.url}" alt=""></button>`).join('') || 'No other images on this page.'}</div>
+    <div class="modal-actions"><button class="btn" data-a="cancel">Cancel</button></div></div>`;
+  document.body.appendChild(m);
+  m.querySelector('[data-a=cancel]').onclick = () => m.remove();
+  m.querySelectorAll('.si-pick').forEach(b => b.onclick = async () => {
+    const c = list[+b.dataset.i];
+    if (k === 'chart'){
+      m.querySelector('h3').innerHTML = '<span class="spinner"></span> Reading the chart...';
+      m.querySelectorAll('button').forEach(x => x.disabled = true);
+      await extSetChart(pg, c);
+    } else if (c !== pg.crops.photo){
+      const old = pg.crops.photo, at = pg.extra.indexOf(c);
+      pg.extra.splice(at, 1, ...(old ? [{...old, on: true}] : []));
+      pg.crops.photo = {box: c.box, url: c.url, src: c.src};
+    }
+    m.remove();
+    if (siPage === pg) showSiPage(true);
+  });
 }
 
 // ============ EXPORT MENU ============
