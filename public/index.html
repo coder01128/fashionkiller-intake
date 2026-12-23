@@ -1068,6 +1068,7 @@ async function renderEditor(){
       <div class="nav-row">
         <button class="btn" onclick="navProduct(-1)" ${idx===0?'disabled':''}>← Prev</button>
         <button class="btn" onclick="navProduct(1)" ${idx===state.products.length-1?'disabled':''}>Next →</button>
+        <button class="btn" onclick="openSmartImport()" title="Auto-fill from a supplier page">✨ Smart Import</button>
         <button class="btn" onclick="duplicateProduct()" title="Copy this product as a new entry">⎘ Duplicate</button>
         <button class="btn" onclick="deleteProduct()" style="color:#f87171">🗑</button>
       </div>
@@ -1496,6 +1497,16 @@ document.addEventListener('paste', e=>{
     if (it.type.startsWith('image/')) files.push(it.getAsFile());
   }
   if (!files.length) return;
+  // Smart Import open: the image belongs to the modal, not the product behind it
+  if (document.getElementById('siDrop')) {
+    // On the text tab, a clipboard that also carries text is a normal text paste
+    const onTextTab = document.getElementById('siText').classList.contains('active');
+    if (onTextTab && e.clipboardData.getData('text/plain')) return;
+    e.preventDefault();
+    if (onTextTab) document.getElementById('siTabImage').click();
+    handleSiImage(files[0]);
+    return;
+  }
   // Route paste to the active slot, or gallery if none
   if (activeSlotForPaste && activeSlotForPaste >= 1 && activeSlotForPaste <= 3) {
     addSlotImages(activeSlotForPaste, files);
@@ -2220,7 +2231,7 @@ function openSmartImport(){
     <p style="font-size:12px;color:var(--muted);margin-bottom:14px">Paste the supplier page text or a screenshot. Claude AI will extract the product details and fill them in for you. Review before applying.</p>
     <div class="tabs">
       <button class="tab active" onclick="siTab('text')">📝 Paste Text</button>
-      <button class="tab" onclick="siTab('image')">🖼️ Paste Screenshot</button>
+      <button class="tab" id="siTabImage" onclick="siTab('image')">🖼️ Paste Screenshot</button>
     </div>
     <div id="siText" class="tab-pane active">
       <div class="field" style="margin-bottom:10px">
